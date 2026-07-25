@@ -21,8 +21,19 @@ The user manages Claude Code sessions, not internal project folders.
 
 3. If the user explicitly wants an existing project from a different session,
    list projects and link the current session through the management tool.
-4. Copy each accepted attachment or source file into `Materials/` with project
-   `intake` before relying on it. Preserve the original.
+4. Before relying on each accepted chat attachment or source file, copy it into
+   `Materials/` only through project `intake`. Do not copy an attachment there
+   directly. This is the same registration route used by selected SHAREBOX
+   intake: it preserves the original and registers the new file in
+   `Materials/INDEX.md`. Do not hand-maintain a second file list. Preserve an
+   accepted source package as a package when its internal structure matters,
+   but do not create categories or reorganize original materials.
+   Then read the new source with the appropriate document/OCR route and use
+   `materials describe` to record a short, evidence-based Japanese purpose
+   note. Reuse content already read for the current task; do not open the same
+   source again only to write its index note. Do not put full extracted text
+   in the register. If the source cannot be read, record why and set its status
+   to `取扱注意`; never leave an accepted attachment as `未確認`.
 5. Work in the linked project. Keep current state and the next action in
    `MASTER.md`; canonical deliverables go in `Output/`.
 6. Use project `deliver` to copy human-ready output to Desktop `OUTBOX/`.
@@ -38,3 +49,30 @@ The user manages Claude Code sessions, not internal project folders.
 Do not create a project for an ordinary answer with no files, deliverables, or
 durable decision. Do not ask the user to choose a project unless the request
 explicitly refers to multiple plausible existing projects.
+
+## Materials Register
+
+- `Materials/INDEX.md` is the single register for preserved source material.
+  It is generated and updated by `management-tool materials`; do not create
+  category folders or a separate inventory document merely to organize files.
+- Before opening a source file, search the register and read only the selected
+  candidates. Do not load the whole register or scan every file for ordinary
+  work:
+
+  ```text
+  python3 system/management-tool/management-tool materials search \
+    --project PROJECT_NAME "search words"
+  ```
+
+- For an existing unregistered collection, run `materials index` once. It
+  registers filenames and basic metadata without sending file content to an AI.
+  Then use the `unreviewed` queue returned by `materials status` to read each
+  source and add a concise evidence-based purpose note through `materials
+  describe`. Continue until `unreviewed_count` is zero. This first review is
+  intentionally done by Claude Code, not by the local management tool.
+- Use `materials status` to find missing or unregistered files. Use
+  `materials index` to add only newly discovered files; it does not replace
+  existing descriptions or reread the collection. Project `complete` performs
+  this same lightweight reconciliation once as its final durable checkpoint,
+  and refuses to close while `unreviewed_count` remains. It is not part of
+  ordinary searching.

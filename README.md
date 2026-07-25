@@ -18,7 +18,7 @@ A4 event flyer.
 
 Current source versions:
 
-- HASUNOMI: `1.6.2`
+- HASUNOMI: `1.8.0`
 - GLM + DeepSeek Gateway Add-on: `2.0.0`
 
 Release ZIP files are attached to GitHub Releases. The repository source does
@@ -39,6 +39,13 @@ Claude Code updates only product files and checks `version.txt`, doctor, and
 the structural check. `PROJECTS`, `MEMORY`, local settings, source material,
 and deliverables are preserved. Run the update while your normal backup or
 cloud sync is active for additional protection.
+
+## Source material
+
+Each project keeps accepted originals in `Materials/`. HASUNOMI registers them
+in `Materials/INDEX.md` when they are received, then searches that register
+before opening source files. This keeps large PDF, Word, Excel, and image
+collections usable without rereading every file for ordinary work.
 
 ## Improve and repair
 

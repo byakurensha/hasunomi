@@ -1,4 +1,49 @@
-HASUNOMI 1.6.2
+HASUNOMI 1.8.0
+
+- Materials registration ignores known operating-system metadata without
+  deleting original files. Existing noise entries are pruned at an explicit
+  index or project-completion checkpoint.
+- Materials indexes are not rewritten when registration finds no change.
+  Notes reuse source content already read for the current task instead of
+  causing a second read solely for index maintenance.
+- Simple Slide and Newsletter generation accepts an ordered `--pages` list.
+  The fixed tool extracts only the requested layouts and renumbers visible
+  page indexes from 01, avoiding full-template editing and manual renumbering.
+- Project lifecycle, delivery, Git checkpoints, validation, provider routing,
+  and private configuration remain on their existing fixed paths. This release
+  adds no daemon, watcher, database, scheduler, or second register.
+
+- Materials registration now exposes a bounded unreviewed queue with source
+  IDs. Claude Code reads each newly registered source and records a concise,
+  evidence-based purpose note, or an explicit unreadable reason.
+- Project completion reconciles new files but cannot close while unreviewed
+  Materials remain. Project-scoped Improvement clears the same queue at its
+  final check. Ordinary source search remains index-only and does not trigger
+  a collection-wide content pass.
+
+HASUNOMI 1.7.1
+
+- Accepted chat attachments and source files now use the same project intake
+  route as registered source material. Each file is copied once and registered
+  in `Materials/INDEX.md` at intake instead of being copied directly.
+- Project completion reconciles only the linked project's Materials register
+  and reports added or missing entries. Formal project-scoped Improvement also
+  checks the register before closing. Ordinary source searching does not run a
+  collection-wide scan.
+
+HASUNOMI 1.7.0
+
+- Added the project Materials Register. `Materials/INDEX.md` records received
+  source files without moving or rewriting the originals.
+- Intake and SHAREBOX receive register only new files. `materials index` adds
+  pre-existing files, `materials search` returns only relevant candidates, and
+  `materials status` reports missing or unregistered entries.
+- General now searches the register before opening source files. It does not
+  load the whole register or repeatedly scan every PDF, Office file, and image
+  for ordinary work.
+- A source description is optional and is added only after a selected source
+  has been read. The register supports gradual enrichment without an upfront
+  AI summary pass over an entire archive.
 
 - Standard A4 is the one shared visual template for ordinary A4 documents,
   meeting minutes, and meeting resumes. It now provides optional lead,

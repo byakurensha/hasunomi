@@ -19,8 +19,24 @@
   `MASTER.md`, `Materials/`, `Output/`, and `Archives/`.
 - `MASTER.md` is the sole current-state record. Do not add project-local
   `CLAUDE.md`, current-project pointers, or duplicate task systems.
-- Copy accepted attachments and source files into `Materials/` before relying
-  on them. Preserve the original source.
+- Copy accepted chat attachments and source files into `Materials/` only with
+  project `intake` before relying on them. Preserve the original source. This
+  uses the same register update as selected SHAREBOX receipt.
+  `Materials/INDEX.md` is the one generated material register; do not add
+  manual category folders or duplicate file inventories merely to organize
+  received material.
+- After intake, Claude Code reads each new source and writes only a concise,
+  evidence-based Japanese purpose note to its register entry. It never puts
+  the full body into `INDEX.md`. An unreadable source is marked `取扱注意` with
+  its reason, rather than left as an invisible or `未確認` entry.
+- Before reading source material, search `Materials/INDEX.md` through
+  `management-tool materials search` and open only the relevant candidates.
+  Do not load the whole register or scan every PDF, Office file, and image for
+  ordinary work. Intake registers only new files; it does not reread existing
+  material. Project completion and project-scoped Improvement are the bounded
+  checkpoints for finding an out-of-route copy or a stale entry. They must
+  also clear the `unreviewed` queue before closing; ordinary searching does not
+  trigger a collection-wide review.
 - Save canonical deliverables in project `Output/`. Copy human-ready results
   to Desktop `OUTBOX/`. Archive replaced project versions instead of deleting
   them.

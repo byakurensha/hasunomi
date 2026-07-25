@@ -19,7 +19,7 @@ deliverable, changes durable files, or must continue later, Claude quietly
 creates an internal dated project. It contains:
 
 - MASTER.md: purpose, decisions, current state, and next action
-- Materials: preserved copies of accepted source files
+- Materials: preserved copies of accepted source files, with an INDEX.md register
 - Output: canonical deliverables
 - Archives: replaced versions retained instead of deleted
 

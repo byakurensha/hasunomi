@@ -1,5 +1,12 @@
 # Update payload
 
+Version 1.8.0 reduces repeated work without adding a service or another
+registry. Known operating-system metadata is excluded from Materials indexes,
+unchanged indexes are no longer rewritten, and an index note reuses content
+already read for the task. Simple Slide and Newsletter generation can select
+and order only the required template pages with `--pages`; visible page numbers
+are then assigned from 01 automatically.
+
 Version 1.6.2 consolidates ordinary A4 documents, meeting minutes, and meeting
 resumes into one shared visual A4 template. The shared renderer now supports an
 optional lead, metadata table, callout, handwriting area, and footer alongside

@@ -37,6 +37,16 @@ review.
    when the finding spans `ROLE.md`, core rules, several Skills, or exposes
    duplication, contradiction, retired routes, or always-loaded growth.
 
+Before closing an Improvement that concerns a linked project, check its source
+register once. This is a checkpoint, not a routine scan: run `materials
+status` for the linked project. If it reports unregistered files, run
+`materials index` and check status again. For every `unreviewed` entry, read
+the source and record a concise, evidence-based purpose note through
+`materials describe`; use `取扱注意` with a reason when it cannot be read. If
+it reports missing files, record the reason or resolve the stale register entry
+before closing. Do not run this check for ordinary chat turns or every source
+search.
+
 Ask before a major policy change, external-account action, payment, destructive
 work, or a change to the user's established workflow. A valid run may conclude
 that no change is needed. Update setup orientation and both manuals whenever a

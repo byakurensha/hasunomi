@@ -18,7 +18,7 @@ HASUNOMI / Claude Code VS Code Easy Startup Pack
 継続がある時だけ、Claudeが日付付きの内部案件を自動的に作ります。
 
 - MASTER.md：目的、判断、現在地、次の作業
-- Materials：取り込んだ素材の保存コピー
+- Materials：取り込んだ素材の保存コピー。`INDEX.md`で内容の手掛かりを管理
 - Output：成果物の正本
 - Archives：削除せず残す旧版
 

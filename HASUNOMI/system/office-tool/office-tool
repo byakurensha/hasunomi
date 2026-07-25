@@ -15,6 +15,7 @@ import tempfile
 import unicodedata
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 
 class OfficeError(Exception):
@@ -589,12 +590,105 @@ def copy_bundled_template(output_value: str, template_name: str, extension: str)
     return 0
 
 
+ODF_DRAW_NAMESPACE = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+
+
+def selected_page_numbers(value: str | None, total: int) -> list[int]:
+    if value is None:
+        return list(range(1, total + 1))
+    try:
+        selected = [int(item.strip()) for item in value.split(",") if item.strip()]
+    except ValueError as error:
+        raise OfficeError("Pages must be a comma-separated list of page numbers.") from error
+    if not selected:
+        raise OfficeError("Pages must contain at least one page number.")
+    if len(set(selected)) != len(selected):
+        raise OfficeError("Pages must not contain duplicates.")
+    invalid = [number for number in selected if number < 1 or number > total]
+    if invalid:
+        raise OfficeError(f"Page number is outside 1-{total}: {invalid[0]}")
+    return selected
+
+
+def replace_exact_text(element: ElementTree.Element, old: str, new: str) -> None:
+    for node in element.iter():
+        if node.text and node.text.strip() == old:
+            node.text = node.text.replace(old, new)
+        if node.tail and node.tail.strip() == old:
+            node.tail = node.tail.replace(old, new)
+
+
+def compose_bundled_pages(
+    output_value: str,
+    template_name: str,
+    extension: str,
+    pages_value: str | None,
+) -> int:
+    if pages_value is None:
+        return copy_bundled_template(output_value, template_name, extension)
+    output = Path(output_value).expanduser().resolve()
+    if output.suffix.lower() != extension:
+        raise OfficeError(f"{template_name} output must use the {extension} extension.")
+    source = (
+        Path(__file__).resolve().parent
+        / "bundled-templates"
+        / template_name
+        / f"template{extension}"
+    )
+    if not source.is_file():
+        raise OfficeError(f"Bundled template is missing: {source}")
+    with zipfile.ZipFile(source) as archive:
+        content = archive.read("content.xml")
+        namespace_events = ElementTree.iterparse(io.BytesIO(content), events=("start-ns",))
+        for _, (prefix, uri) in namespace_events:
+            if prefix != "xml":
+                ElementTree.register_namespace(prefix, uri)
+        root = ElementTree.fromstring(content)
+        page_tag = f"{{{ODF_DRAW_NAMESPACE}}}page"
+        pages = list(root.iter(page_tag))
+        if not pages:
+            raise OfficeError("Bundled template has no drawing pages.")
+        selected = selected_page_numbers(pages_value, len(pages))
+        parent = next(
+            element for element in root.iter()
+            if any(child.tag == page_tag for child in element)
+        )
+        first_index = next(index for index, child in enumerate(parent) if child.tag == page_tag)
+        for page in pages:
+            parent.remove(page)
+        name_attr = f"{{{ODF_DRAW_NAMESPACE}}}name"
+        for new_number, source_number in enumerate(selected, start=1):
+            page = pages[source_number - 1]
+            old_number = f"{source_number:02d}"
+            new_text = f"{new_number:02d}"
+            for frame in page.iter():
+                frame_name = frame.get(name_attr, "")
+                if frame_name == "index" or frame_name.endswith("-index") or re.fullmatch(r"page-\d+", frame_name):
+                    replace_exact_text(frame, old_number, new_text)
+                    if re.fullmatch(r"page-\d+", frame_name):
+                        frame.set(name_attr, f"page-{new_number}")
+            parent.insert(first_index + new_number - 1, page)
+        transformed = ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = output.with_name(f".{output.name}.partial")
+        try:
+            with zipfile.ZipFile(temporary, "w") as destination:
+                for info in archive.infolist():
+                    payload = transformed if info.filename == "content.xml" else archive.read(info.filename)
+                    destination.writestr(info, payload)
+            temporary.replace(output)
+        finally:
+            temporary.unlink(missing_ok=True)
+    print(output)
+    return 0
+
+
 def cmd_create_simple_slides(args: argparse.Namespace) -> int:
-    return copy_bundled_template(args.output, "simple-slide", ".odp")
+    return compose_bundled_pages(args.output, "simple-slide", ".odp", args.pages)
 
 
 def cmd_create_newsletter(args: argparse.Namespace) -> int:
-    return copy_bundled_template(args.output, "newsletter", ".odg")
+    return compose_bundled_pages(args.output, "newsletter", ".odg", args.pages)
 
 
 def cmd_create_flyer(args: argparse.Namespace) -> int:
@@ -1199,9 +1293,17 @@ def parser() -> argparse.ArgumentParser:
     create_receipts.set_defaults(func=cmd_create_receipts)
     create_simple_slides = sub.add_parser("create-simple-slides")
     create_simple_slides.add_argument("output")
+    create_simple_slides.add_argument(
+        "--pages",
+        help="Select and order template pages, for example: 1,3,5,8",
+    )
     create_simple_slides.set_defaults(func=cmd_create_simple_slides)
     create_newsletter = sub.add_parser("create-newsletter")
     create_newsletter.add_argument("output")
+    create_newsletter.add_argument(
+        "--pages",
+        help="Select and order template pages, for example: 1,2,4,8",
+    )
     create_newsletter.set_defaults(func=cmd_create_newsletter)
     create_flyer = sub.add_parser("create-flyer")
     create_flyer.add_argument("output")

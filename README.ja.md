@@ -12,7 +12,7 @@ HASUNOMIは、Visual Studio Codeの公式Claude Code拡張を、整理された�
 
 現在のソースバージョン：
 
-- HASUNOMI：`1.6.2`
+- HASUNOMI：`1.8.0`
 - GLM + DeepSeek Gateway Add-on：`2.0.0`
 
 利用者向けZIPはGitHub Releasesへ添付します。このリポジトリにはAPIキー、資格情報、白蓮社内部版、内部ランタイム設定を含めません。
@@ -28,6 +28,12 @@ HASUNOMIは、Visual Studio Codeの公式Claude Code拡張を、整理された�
 ```
 
 Claude Codeが製品ファイルだけを更新し、`version.txt`、`doctor`、構造チェックを確認します。`PROJECTS`、`MEMORY`、ローカル設定、素材、成果物は保持されます。普段のバックアップまたはクラウド同期が有効な状態で実行すると、さらに安全です。
+
+## 素材の扱い
+
+案件で受け取った原本は`Materials`に保管します。HASUNOMIは受領時に
+`Materials/INDEX.md`へ登録し、原本を開く前にこの台帳を検索します。PDF、Word、
+Excel、画像が多い案件でも、通常の作業で全ファイルを読み直す必要はありません。
 
 ## 育てる、整える
 
