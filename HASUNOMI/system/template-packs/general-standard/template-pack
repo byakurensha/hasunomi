@@ -1,0 +1,1351 @@
+#!/usr/bin/env python3
+"""GENERAL standard-template pack entrypoint.
+
+This pack owns only the supplied GENERAL layouts.  Generic ODT/ODP creation,
+conversion, verification, font checks, and OCR remain in system/office-tool.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import zipfile
+from pathlib import Path
+from xml.etree import ElementTree
+
+
+class OfficeError(Exception):
+    pass
+
+
+PACK_ROOT = Path(__file__).resolve().parent
+MANIFEST_PATH = PACK_ROOT / "manifest.json"
+
+
+def load_manifest() -> dict:
+    try:
+        payload = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError as error:
+        raise OfficeError(f"GENERAL template pack manifest is missing: {MANIFEST_PATH}") from error
+    except json.JSONDecodeError as error:
+        raise OfficeError(f"GENERAL template pack manifest is invalid: {error}") from error
+    if payload.get("id") != "general-standard" or not isinstance(payload.get("templates"), dict):
+        raise OfficeError("GENERAL template pack manifest has an invalid contract.")
+    return payload
+
+
+def cmd_validate_pack(args: argparse.Namespace) -> int:
+    manifest = load_manifest()
+    failures = []
+    for name, item in manifest["templates"].items():
+        for relative in item.get("required", []):
+            if not (PACK_ROOT / relative).is_file():
+                failures.append(f"{name}: missing {relative}")
+    print(json.dumps({
+        "pack": manifest["id"],
+        "version": manifest.get("version"),
+        "ok": not failures,
+        "failures": failures,
+    }, ensure_ascii=False, indent=2))
+    return 1 if failures else 0
+
+
+def executable(*names: str) -> str | None:
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    for candidate in (
+        "/Applications/LibreOffice.app/Contents/MacOS/soffice",
+        "/Applications/LibreOffice.app/Contents/MacOS/libreoffice",
+    ):
+        if Path(candidate).is_file():
+            return candidate
+    return None
+
+
+def cmd_status(args: argparse.Namespace) -> int:
+    try:
+        import odf  # noqa: F401
+        odfpy = True
+    except ImportError:
+        odfpy = False
+    try:
+        import PIL  # noqa: F401
+        pillow = True
+    except ImportError:
+        pillow = False
+    result = {
+        "odfpy": odfpy,
+        "pillow": pillow,
+        "libreoffice": executable("soffice", "libreoffice"),
+        "tesseract": executable("tesseract"),
+        "pdftotext": executable("pdftotext"),
+        "pdfinfo": executable("pdfinfo"),
+        "pdftoppm": executable("pdftoppm"),
+        "noto_sans_cjk_jp_registered": font_available("Noto Sans CJK JP"),
+    }
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0 if odfpy and pillow else 1
+
+
+def font_available(family: str) -> bool:
+    matcher = executable("fc-match")
+    if matcher:
+        result = subprocess.run([matcher, "-f", "%{family}\n", family], capture_output=True, text=True)
+        return result.returncode == 0 and family.casefold() in result.stdout.casefold()
+    roots = [Path.home() / "Library" / "Fonts", Path("/Library/Fonts"), Path("/usr/share/fonts")]
+    needle = re.sub(r"[^a-z0-9]", "", family.casefold())
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for path in root.rglob("*"):
+            if path.is_file() and needle in re.sub(r"[^a-z0-9]", "", path.name.casefold()):
+                return True
+    return False
+
+
+def require_odfpy():
+    try:
+        from odf import style, table, text
+        from odf.opendocument import OpenDocumentText
+    except ImportError as error:
+        raise OfficeError("odfpy is required. Run: python3 -m pip install --user odfpy") from error
+    return style, table, text, OpenDocumentText
+
+
+def require_presentation_dependencies():
+    try:
+        from odf import draw, style, text
+        from odf.opendocument import OpenDocumentPresentation
+        from PIL import Image, ImageOps, UnidentifiedImageError
+    except ImportError as error:
+        raise OfficeError(
+            "ODP photo slides require odfpy and Pillow. "
+            "Run: python3 -m pip install --user odfpy Pillow"
+        ) from error
+    return draw, style, text, OpenDocumentPresentation, Image, ImageOps, UnidentifiedImageError
+
+
+def require_drawing_dependencies():
+    try:
+        from odf import draw, style, text
+        from odf.opendocument import OpenDocumentDrawing
+    except ImportError as error:
+        raise OfficeError(
+            "ODG receipt sheets require odfpy. "
+            "Run: python3 -m pip install --user odfpy"
+        ) from error
+    return draw, style, text, OpenDocumentDrawing
+
+
+def add_text(parent, text_module, value: str, style_name=None):
+    parent.addElement(text_module.P(text=value, stylename=style_name))
+
+
+def document_text_properties(style_module, font_name: str, size: str, weight: str, color: str | None = None):
+    attributes = dict(
+        fontname=font_name,
+        fontnameasian=font_name,
+        fontnamecomplex=font_name,
+        fontsize=size,
+        fontsizeasian=size,
+        fontsizecomplex=size,
+        fontweight=weight,
+        fontweightasian=weight,
+        fontweightcomplex=weight,
+    )
+    if color:
+        attributes["color"] = color
+    return style_module.TextProperties(**attributes)
+
+
+def display_width(value: object) -> int:
+    return sum(
+        2 if unicodedata.east_asian_width(character) in {"W", "F", "A"} else 1
+        for character in str(value)
+    )
+
+
+def table_column_widths(rows: list[list[object]], total_width_mm: float = 174.0) -> list[float]:
+    column_count = max(len(row) for row in rows)
+    natural = [4] * column_count
+    for row in rows:
+        for index, value in enumerate(row):
+            natural[index] = max(natural[index], min(display_width(value), 48))
+
+    if column_count == 2 and natural[0] * 2 <= natural[1]:
+        shares = [0.28, 0.72]
+    else:
+        minimum_share = min(0.16, 0.8 / column_count)
+        remaining = 1.0 - minimum_share * column_count
+        natural_total = sum(natural)
+        shares = [minimum_share + remaining * value / natural_total for value in natural]
+    return [round(total_width_mm * share, 2) for share in shares]
+
+
+def cmd_create_odt(args: argparse.Namespace) -> int:
+    style, table, text, OpenDocumentText = require_odfpy()
+    spec = json.loads(Path(args.input).read_text(encoding="utf-8"))
+    output = Path(args.output).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    doc = OpenDocumentText()
+    font_name = "Noto Sans CJK JP" if args.profile == "japanese" else "Arial"
+    doc.fontfacedecls.addElement(style.FontFace(
+        name=font_name,
+        fontfamily=font_name,
+        fontfamilygeneric="swiss",
+        fontpitch="variable",
+    ))
+
+    page = style.PageLayout(name="A4Page")
+    page.addElement(style.PageLayoutProperties(
+        pagewidth="210mm", pageheight="297mm", printorientation="portrait",
+        margintop="13mm", marginright="15mm", marginbottom="13mm", marginleft="15mm"))
+    doc.automaticstyles.addElement(page)
+    master = style.MasterPage(name="A4", pagelayoutname=page)
+    doc.masterstyles.addElement(master)
+
+    ink = "#243238"
+    green = "#315E55"
+    pale = "#EDF3EF"
+    line = "#B8C5BE"
+    muted = "#68756F"
+
+    default = style.Style(name="Body", family="paragraph")
+    default.addElement(document_text_properties(style, font_name, "10pt", "normal", ink))
+    default.addElement(style.ParagraphProperties(lineheight="135%", marginbottom="1.4mm"))
+    doc.styles.addElement(default)
+    body_tight = style.Style(name="BodyTight", family="paragraph", parentstylename=default)
+    body_tight.addElement(style.ParagraphProperties(lineheight="135%", marginbottom="0mm"))
+    doc.styles.addElement(body_tight)
+    title = style.Style(name="Title", family="paragraph", parentstylename=default, masterpagename=master)
+    title.addElement(document_text_properties(style, font_name, "18pt", "bold", ink))
+    title.addElement(style.ParagraphProperties(lineheight="120%", marginbottom="2.5mm"))
+    doc.styles.addElement(title)
+    lead = style.Style(name="Lead", family="paragraph", parentstylename=default)
+    lead.addElement(document_text_properties(style, font_name, "9pt", "bold", green))
+    lead.addElement(style.ParagraphProperties(lineheight="130%", marginbottom="2.5mm"))
+    doc.styles.addElement(lead)
+    heading1 = style.Style(name="Heading1", family="paragraph", parentstylename=default)
+    heading1.addElement(document_text_properties(style, font_name, "11.5pt", "bold", green))
+    heading1.addElement(style.ParagraphProperties(lineheight="130%", margintop="2mm", marginbottom="2.5mm"))
+    doc.styles.addElement(heading1)
+    heading2 = style.Style(name="Heading2", family="paragraph", parentstylename=default)
+    heading2.addElement(document_text_properties(style, font_name, "10.5pt", "bold", green))
+    heading2.addElement(style.ParagraphProperties(lineheight="135%", margintop="2mm", marginbottom="2.5mm"))
+    doc.styles.addElement(heading2)
+    heading3 = style.Style(name="Heading3", family="paragraph", parentstylename=default)
+    heading3.addElement(document_text_properties(style, font_name, "10pt", "bold", ink))
+    heading3.addElement(style.ParagraphProperties(lineheight="135%", margintop="2mm", marginbottom="1mm"))
+    doc.styles.addElement(heading3)
+    headings = {1: heading1, 2: heading2, 3: heading3}
+    table_text = style.Style(name="TableText", family="paragraph", parentstylename=default)
+    table_text.addElement(document_text_properties(style, font_name, "9.5pt", "normal", ink))
+    table_text.addElement(style.ParagraphProperties(lineheight="135%", marginbottom="0mm"))
+    doc.styles.addElement(table_text)
+    table_head_text = style.Style(name="TableHeadText", family="paragraph", parentstylename=table_text)
+    table_head_text.addElement(document_text_properties(style, font_name, "9.5pt", "bold", green))
+    doc.styles.addElement(table_head_text)
+    cell = style.Style(name="TableCell", family="table-cell")
+    cell.addElement(style.TableCellProperties(border=f"0.5pt solid {line}", padding="1.7mm", verticalalign="middle"))
+    doc.automaticstyles.addElement(cell)
+    cell_head = style.Style(name="TableHead", family="table-cell")
+    cell_head.addElement(style.TableCellProperties(
+        backgroundcolor=pale, border=f"0.5pt solid {line}", padding="1.7mm", verticalalign="middle"))
+    doc.automaticstyles.addElement(cell_head)
+    callout_cell = style.Style(name="CalloutCell", family="table-cell")
+    callout_cell.addElement(style.TableCellProperties(
+        backgroundcolor=pale, border=f"0.5pt solid {line}", padding="3mm", verticalalign="middle"))
+    doc.automaticstyles.addElement(callout_cell)
+    callout_text = style.Style(name="CalloutText", family="paragraph", parentstylename=default)
+    callout_text.addElement(document_text_properties(style, font_name, "10pt", "bold", green))
+    callout_text.addElement(style.ParagraphProperties(textalign="center", lineheight="135%", marginbottom="0mm"))
+    doc.styles.addElement(callout_text)
+    note_cell = style.Style(name="NoteAreaCell", family="table-cell")
+    note_cell.addElement(style.TableCellProperties(border=f"0.5pt solid {line}", padding="2.5mm", verticalalign="top"))
+    doc.automaticstyles.addElement(note_cell)
+    footer = style.Style(name="Footer", family="paragraph", parentstylename=default)
+    footer.addElement(document_text_properties(style, font_name, "8.5pt", "normal", muted))
+    footer.addElement(style.ParagraphProperties(lineheight="130%", margintop="3mm", marginbottom="0mm"))
+    doc.styles.addElement(footer)
+
+    add_text(doc.text, text, str(spec.get("title", "Untitled")), title)
+    blocks = spec.get("blocks", [])
+    for block_index, block in enumerate(blocks, start=1):
+        kind = block.get("type")
+        if kind == "heading":
+            try:
+                level = int(block.get("level", 2))
+            except (TypeError, ValueError):
+                level = 2
+            add_text(doc.text, text, str(block.get("text", "")), headings.get(level, heading3))
+        elif kind == "paragraph":
+            next_is_heading = block_index < len(blocks) and blocks[block_index].get("type") == "heading"
+            paragraph_style = lead if block.get("role") == "lead" else (body_tight if next_is_heading else default)
+            add_text(doc.text, text, str(block.get("text", "")), paragraph_style)
+        elif kind == "list":
+            listing = text.List()
+            items = block.get("items", [])
+            next_is_heading = block_index < len(blocks) and blocks[block_index].get("type") == "heading"
+            for item_index, item in enumerate(items):
+                entry = text.ListItem()
+                item_style = body_tight if next_is_heading and item_index == len(items) - 1 else default
+                add_text(entry, text, str(item), item_style)
+                listing.addElement(entry)
+            doc.text.addElement(listing)
+        elif kind == "table":
+            rows = block.get("rows", [])
+            if not rows:
+                continue
+            metadata = block.get("role") == "metadata"
+            grid = table.Table(name="Table")
+            for column_index, width in enumerate(table_column_widths(rows), start=1):
+                column_style = style.Style(
+                    name=f"TableColumn{block_index}_{column_index}", family="table-column")
+                column_style.addElement(style.TableColumnProperties(columnwidth=f"{width}mm"))
+                doc.automaticstyles.addElement(column_style)
+                grid.addElement(table.TableColumn(stylename=column_style))
+            for row_index, values in enumerate(rows):
+                row = table.TableRow()
+                for column_index, value in enumerate(values):
+                    header = not metadata and row_index == 0
+                    label = metadata and column_index % 2 == 0
+                    target = table.TableCell(stylename=cell_head if header or label else cell)
+                    add_text(target, text, str(value), table_head_text if header or label else table_text)
+                    row.addElement(target)
+                grid.addElement(row)
+            doc.text.addElement(grid)
+        elif kind == "callout":
+            grid = table.Table(name=f"Callout{block_index}")
+            column_style = style.Style(name=f"CalloutColumn{block_index}", family="table-column")
+            column_style.addElement(style.TableColumnProperties(columnwidth="174mm"))
+            doc.automaticstyles.addElement(column_style)
+            grid.addElement(table.TableColumn(stylename=column_style))
+            row = table.TableRow()
+            target = table.TableCell(stylename=callout_cell)
+            add_text(target, text, str(block.get("text", "")), callout_text)
+            row.addElement(target)
+            grid.addElement(row)
+            doc.text.addElement(grid)
+        elif kind == "note-area":
+            rows = max(1, min(int(block.get("rows", 3)), 12))
+            grid = table.Table(name=f"NoteArea{block_index}")
+            column_style = style.Style(name=f"NoteColumn{block_index}", family="table-column")
+            column_style.addElement(style.TableColumnProperties(columnwidth="174mm"))
+            doc.automaticstyles.addElement(column_style)
+            grid.addElement(table.TableColumn(stylename=column_style))
+            for row_index in range(rows):
+                row_style = style.Style(name=f"NoteRow{block_index}_{row_index}", family="table-row")
+                row_style.addElement(style.TableRowProperties(minrowheight="8mm"))
+                doc.automaticstyles.addElement(row_style)
+                row = table.TableRow(stylename=row_style)
+                target = table.TableCell(stylename=note_cell)
+                add_text(target, text, "", table_text)
+                row.addElement(target)
+                grid.addElement(row)
+            doc.text.addElement(grid)
+        elif kind == "footer":
+            add_text(doc.text, text, str(block.get("text", "")), footer)
+        else:
+            raise OfficeError(f"Unsupported block type: {kind}")
+    doc.save(str(output))
+    print(output)
+    return 0
+
+
+SLIDE_WIDTH = 13.333333
+SLIDE_HEIGHT = 7.5
+SLIDE_LEFT = 0.4375
+SLIDE_RIGHT = 0.4375
+SLIDE_PHOTO_TOP = 0.94
+SLIDE_BOTTOM = 0.38
+SLIDE_GAP = 0.14
+
+
+def inch(value: float) -> str:
+    return f"{value:.4f}in"
+
+
+def mm(value: float) -> str:
+    return f"{value:.3f}mm"
+
+
+RECEIPT_PAGE_WIDTH_MM = 297.0
+RECEIPT_PAGE_HEIGHT_MM = 210.0
+RECEIPT_WIDTH_MM = 148.5
+RECEIPT_HEIGHT_MM = 70.0
+
+
+def add_drawing_text(page, draw, text, frame_style, paragraph_style, value, *, name, x, y, width, height):
+    frame = draw.Frame(
+        name=name,
+        stylename=frame_style,
+        x=mm(x), y=mm(y), width=mm(width), height=mm(height),
+    )
+    box = draw.TextBox()
+    box.addElement(text.P(text=value, stylename=paragraph_style))
+    frame.addElement(box)
+    page.addElement(frame)
+
+
+def add_drawing_lines(page, draw, text, frame_style, paragraph_style, values, *, name, x, y, width, height):
+    frame = draw.Frame(
+        name=name,
+        stylename=frame_style,
+        x=mm(x), y=mm(y), width=mm(width), height=mm(height),
+    )
+    box = draw.TextBox()
+    for value in values:
+        box.addElement(text.P(text=value, stylename=paragraph_style))
+    frame.addElement(box)
+    page.addElement(frame)
+
+
+def receipt_value(item: dict, key: str, blank: str, prefix: str = "") -> str:
+    value = str(item.get(key, "")).strip()
+    return f"{prefix}{value}" if value else blank
+
+
+def cmd_create_receipts(args: argparse.Namespace) -> int:
+    draw, style, text, OpenDocumentDrawing = require_drawing_dependencies()
+    spec_path = Path(args.input).expanduser().resolve()
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    output = Path(args.output).expanduser().resolve()
+    if output.suffix.lower() != ".odg":
+        raise OfficeError("Six-up receipt output must use the .odg extension.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    issuer = spec.get("issuer", {})
+    if not isinstance(issuer, dict):
+        raise OfficeError("Receipt issuer must be an object.")
+    receipts = spec.get("receipts", [])
+    if not isinstance(receipts, list) or len(receipts) > 6:
+        raise OfficeError("Receipt specification supports at most six receipt entries.")
+    receipts = [item if isinstance(item, dict) else {} for item in receipts]
+    receipts.extend({} for _ in range(6 - len(receipts)))
+
+    doc = OpenDocumentDrawing()
+    font_name = "Noto Sans CJK JP" if args.profile == "japanese" else "Arial"
+    bold_face_name = f"{font_name} Bold"
+    quoted_font_family = f"'{font_name}'"
+    for face_name, weight in ((font_name, "normal"), (bold_face_name, "bold")):
+        attributes = {
+            "name": face_name,
+            "fontfamily": quoted_font_family,
+            "fontfamilygeneric": "swiss",
+            "fontpitch": "variable",
+        }
+        if weight == "bold":
+            attributes.update(fontweight="bold", fontadornments="Bold")
+        doc.fontfacedecls.addElement(style.FontFace(**attributes))
+
+    page_layout = style.PageLayout(name="ReceiptSheetPage")
+    page_layout.addElement(style.PageLayoutProperties(
+        pagewidth=mm(RECEIPT_PAGE_WIDTH_MM),
+        pageheight=mm(RECEIPT_PAGE_HEIGHT_MM),
+        printorientation="landscape",
+        margintop="0mm", marginright="0mm", marginbottom="0mm", marginleft="0mm",
+    ))
+    doc.automaticstyles.addElement(page_layout)
+    master = style.MasterPage(name="ReceiptSheetMaster", pagelayoutname=page_layout)
+    doc.masterstyles.addElement(master)
+
+    page_style = style.Style(name="ReceiptSheetBackground", family="drawing-page")
+    page_style.addElement(style.DrawingPageProperties(fill="solid", fillcolor="#FFFFFF"))
+    doc.automaticstyles.addElement(page_style)
+    text_frame = style.Style(name="ReceiptTextFrame", family="graphic")
+    text_frame.addElement(style.GraphicProperties(fill="none", stroke="none"))
+    doc.automaticstyles.addElement(text_frame)
+    cut_style = style.Style(name="ReceiptCutLine", family="graphic")
+    cut_style.addElement(style.GraphicProperties(
+        stroke="solid", strokecolor="#8A8A8A", strokewidth="0.45pt",
+    ))
+    doc.automaticstyles.addElement(cut_style)
+    field_style = style.Style(name="ReceiptFieldLine", family="graphic")
+    field_style.addElement(style.GraphicProperties(
+        stroke="solid", strokecolor="#4A4A4A", strokewidth="0.55pt",
+    ))
+    doc.automaticstyles.addElement(field_style)
+    amount_box_style = style.Style(name="ReceiptAmountBox", family="graphic")
+    amount_box_style.addElement(style.GraphicProperties(
+        fill="none", stroke="solid", strokecolor="#222222", strokewidth="0.75pt",
+    ))
+    doc.automaticstyles.addElement(amount_box_style)
+
+    def paragraph_style(name: str, size: str, weight: str, align: str):
+        target = style.Style(name=name, family="paragraph")
+        target.addElement(style.ParagraphProperties(
+            textalign=align, margintop="0mm", marginbottom="0mm", lineheight="115%",
+        ))
+        target.addElement(style.TextProperties(
+            fontname=bold_face_name if weight == "bold" else font_name,
+            fontnameasian=bold_face_name if weight == "bold" else font_name,
+            fontfamily=quoted_font_family, fontfamilyasian=quoted_font_family,
+            fontstylename="Bold" if weight == "bold" else "Regular",
+            fontstylenameasian="Bold" if weight == "bold" else "Regular",
+            fontsize=size, fontsizeasian=size,
+            fontweight=weight, fontweightasian=weight,
+            language="ja" if args.profile == "japanese" else "en",
+            country="JP" if args.profile == "japanese" else "US",
+            languageasian="ja" if args.profile == "japanese" else "en",
+            countryasian="JP" if args.profile == "japanese" else "US",
+            color="#171717",
+        ))
+        doc.automaticstyles.addElement(target)
+        return target
+
+    title_style = paragraph_style("ReceiptTitle", "12pt", "bold", "left")
+    date_style = paragraph_style("ReceiptDate", "7.5pt", "normal", "right")
+    recipient_style = paragraph_style("ReceiptRecipient", "11pt", "normal", "left")
+    amount_style = paragraph_style("ReceiptAmount", "12pt", "bold", "left")
+    body_style = paragraph_style("ReceiptBody", "8pt", "normal", "left")
+    issuer_name_style = paragraph_style("ReceiptIssuerName", "10pt", "bold", "right")
+    issuer_detail_style = paragraph_style("ReceiptIssuerDetail", "7pt", "normal", "right")
+
+    page = draw.Page(name="receipt-sheet", masterpagename=master, stylename=page_style)
+    page.addElement(draw.Line(
+        name="cut-vertical", stylename=cut_style,
+        x1=mm(RECEIPT_WIDTH_MM), y1="0mm",
+        x2=mm(RECEIPT_WIDTH_MM), y2=mm(RECEIPT_PAGE_HEIGHT_MM),
+    ))
+    for row, y in enumerate((RECEIPT_HEIGHT_MM, RECEIPT_HEIGHT_MM * 2), start=1):
+        page.addElement(draw.Line(
+            name=f"cut-horizontal-{row}", stylename=cut_style,
+            x1="0mm", y1=mm(y), x2=mm(RECEIPT_PAGE_WIDTH_MM), y2=mm(y),
+        ))
+
+    issuer_name = str(issuer.get("name", "")).strip() or "発行者名"
+    issuer_details = [
+        value for value in (
+            str(issuer.get("address", "")).strip(),
+            str(issuer.get("contact", "")).strip(),
+        ) if value
+    ]
+    for index, item in enumerate(receipts, start=1):
+        column = (index - 1) % 2
+        row = (index - 1) // 2
+        origin_x = column * RECEIPT_WIDTH_MM
+        origin_y = row * RECEIPT_HEIGHT_MM
+        left = origin_x + 5.0
+        width = RECEIPT_WIDTH_MM - 10.0
+
+        add_drawing_text(
+            page, draw, text, text_frame, title_style, "領収書",
+            name=f"title-{index}", x=left, y=origin_y + 3.2, width=48, height=8,
+        )
+        date_value = receipt_value(
+            item, "date", "発行年月日：　　　年　　月　　日", "発行年月日：",
+        )
+        add_drawing_text(
+            page, draw, text, text_frame, date_style, date_value,
+            name=f"date-{index}", x=origin_x + 77, y=origin_y + 4.1, width=66.5, height=6,
+        )
+
+        recipient = str(item.get("recipient", "")).strip()
+        recipient_text = f"{recipient}　様" if recipient else "様"
+        add_drawing_text(
+            page, draw, text, text_frame, recipient_style, recipient_text,
+            name=f"recipient-{index}", x=left, y=origin_y + 13.5, width=width, height=7,
+        )
+        page.addElement(draw.Line(
+            name=f"recipient-line-{index}", stylename=field_style,
+            x1=mm(left), y1=mm(origin_y + 21.0),
+            x2=mm(origin_x + 117.0), y2=mm(origin_y + 21.0),
+        ))
+
+        page.addElement(draw.Rect(
+            name=f"amount-box-{index}", stylename=amount_box_style,
+            x=mm(left), y=mm(origin_y + 24.0), width=mm(width), height="11mm",
+        ))
+        amount = str(item.get("amount", "")).strip()
+        amount_text = f"金額　￥{amount}" if amount else "金額　￥"
+        add_drawing_text(
+            page, draw, text, text_frame, amount_style, amount_text,
+            name=f"amount-{index}", x=left + 3, y=origin_y + 24.2, width=width - 6, height=8.5,
+        )
+
+        description = str(item.get("description", "")).strip()
+        description_text = f"但し　{description}" if description else "但し"
+        add_drawing_text(
+            page, draw, text, text_frame, body_style, description_text,
+            name=f"description-{index}", x=left, y=origin_y + 38.2, width=width, height=6,
+        )
+        if not description:
+            page.addElement(draw.Line(
+                name=f"description-line-{index}", stylename=field_style,
+                x1=mm(left + 12), y1=mm(origin_y + 44.7),
+                x2=mm(origin_x + RECEIPT_WIDTH_MM - 5), y2=mm(origin_y + 44.7),
+            ))
+
+        add_drawing_text(
+            page, draw, text, text_frame, body_style, "上記正に領収いたしました。",
+            name=f"statement-{index}", x=left, y=origin_y + 45.0, width=68, height=7,
+        )
+        add_drawing_text(
+            page, draw, text, text_frame, issuer_name_style, issuer_name,
+            name=f"issuer-name-{index}", x=origin_x + 76, y=origin_y + 49.5,
+            width=67.5, height=6,
+        )
+        if issuer_details:
+            add_drawing_lines(
+                page, draw, text, text_frame, issuer_detail_style, issuer_details,
+                name=f"issuer-details-{index}", x=origin_x + 76, y=origin_y + 55.5,
+                width=67.5, height=9.5,
+            )
+
+    doc.drawing.addElement(page)
+    doc.save(str(output))
+    print(output)
+    return 0
+
+
+def copy_bundled_template(output_value: str, template_name: str, extension: str) -> int:
+    output = Path(output_value).expanduser().resolve()
+    if output.suffix.lower() != extension:
+        raise OfficeError(f"{template_name} output must use the {extension} extension.")
+    source = (
+        PACK_ROOT
+        / "templates"
+        / template_name
+        / f"template{extension}"
+    )
+    if not source.is_file():
+        raise OfficeError(f"Bundled template is missing: {source}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, output)
+    print(output)
+    return 0
+
+
+ODF_DRAW_NAMESPACE = "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+
+
+def selected_page_numbers(value: str | None, total: int) -> list[int]:
+    if value is None:
+        return list(range(1, total + 1))
+    try:
+        selected = [int(item.strip()) for item in value.split(",") if item.strip()]
+    except ValueError as error:
+        raise OfficeError("Pages must be a comma-separated list of page numbers.") from error
+    if not selected:
+        raise OfficeError("Pages must contain at least one page number.")
+    if len(set(selected)) != len(selected):
+        raise OfficeError("Pages must not contain duplicates.")
+    invalid = [number for number in selected if number < 1 or number > total]
+    if invalid:
+        raise OfficeError(f"Page number is outside 1-{total}: {invalid[0]}")
+    return selected
+
+
+def replace_exact_text(element: ElementTree.Element, old: str, new: str) -> None:
+    for node in element.iter():
+        if node.text and node.text.strip() == old:
+            node.text = node.text.replace(old, new)
+        if node.tail and node.tail.strip() == old:
+            node.tail = node.tail.replace(old, new)
+
+
+def compose_bundled_pages(
+    output_value: str,
+    template_name: str,
+    extension: str,
+    pages_value: str | None,
+) -> int:
+    if pages_value is None:
+        return copy_bundled_template(output_value, template_name, extension)
+    output = Path(output_value).expanduser().resolve()
+    if output.suffix.lower() != extension:
+        raise OfficeError(f"{template_name} output must use the {extension} extension.")
+    source = (
+        PACK_ROOT
+        / "templates"
+        / template_name
+        / f"template{extension}"
+    )
+    if not source.is_file():
+        raise OfficeError(f"Bundled template is missing: {source}")
+    with zipfile.ZipFile(source) as archive:
+        content = archive.read("content.xml")
+        namespace_events = ElementTree.iterparse(io.BytesIO(content), events=("start-ns",))
+        for _, (prefix, uri) in namespace_events:
+            if prefix != "xml":
+                ElementTree.register_namespace(prefix, uri)
+        root = ElementTree.fromstring(content)
+        page_tag = f"{{{ODF_DRAW_NAMESPACE}}}page"
+        pages = list(root.iter(page_tag))
+        if not pages:
+            raise OfficeError("Bundled template has no drawing pages.")
+        selected = selected_page_numbers(pages_value, len(pages))
+        parent = next(
+            element for element in root.iter()
+            if any(child.tag == page_tag for child in element)
+        )
+        first_index = next(index for index, child in enumerate(parent) if child.tag == page_tag)
+        for page in pages:
+            parent.remove(page)
+        name_attr = f"{{{ODF_DRAW_NAMESPACE}}}name"
+        for new_number, source_number in enumerate(selected, start=1):
+            page = pages[source_number - 1]
+            old_number = f"{source_number:02d}"
+            new_text = f"{new_number:02d}"
+            for frame in page.iter():
+                frame_name = frame.get(name_attr, "")
+                if frame_name == "index" or frame_name.endswith("-index") or re.fullmatch(r"page-\d+", frame_name):
+                    replace_exact_text(frame, old_number, new_text)
+                    if re.fullmatch(r"page-\d+", frame_name):
+                        frame.set(name_attr, f"page-{new_number}")
+            parent.insert(first_index + new_number - 1, page)
+        transformed = ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = output.with_name(f".{output.name}.partial")
+        try:
+            with zipfile.ZipFile(temporary, "w") as destination:
+                for info in archive.infolist():
+                    payload = transformed if info.filename == "content.xml" else archive.read(info.filename)
+                    destination.writestr(info, payload)
+            temporary.replace(output)
+        finally:
+            temporary.unlink(missing_ok=True)
+    print(output)
+    return 0
+
+
+def cmd_create_simple_slides(args: argparse.Namespace) -> int:
+    return compose_bundled_pages(args.output, "simple-slide", ".odp", args.pages)
+
+
+def cmd_create_newsletter(args: argparse.Namespace) -> int:
+    return compose_bundled_pages(args.output, "newsletter", ".odg", args.pages)
+
+
+def cmd_create_flyer(args: argparse.Namespace) -> int:
+    return copy_bundled_template(args.output, "flyer", ".odg")
+
+
+def photo_orientation(width: int, height: int) -> str:
+    return "landscape" if width >= height else "portrait"
+
+
+def convert_phone_photo(source: Path, destination: Path) -> Path | None:
+    converter = executable("magick", "convert")
+    if converter:
+        command = [converter]
+        if Path(converter).name == "magick":
+            command.append(str(source))
+        else:
+            command.append(str(source))
+        command.extend(["-auto-orient", str(destination)])
+        result = subprocess.run(command, capture_output=True, text=True)
+        if result.returncode == 0 and destination.is_file():
+            return destination
+    sips = executable("sips")
+    if sips:
+        result = subprocess.run(
+            [sips, "-s", "format", "jpeg", str(source), "--out", str(destination)],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0 and destination.is_file():
+            return destination
+    return None
+
+
+def normalized_photo(source: Path, work: Path, Image, ImageOps, UnidentifiedImageError):
+    if not source.is_file():
+        raise OfficeError(f"Photo does not exist: {source}")
+    candidate = source
+    try:
+        image = Image.open(candidate)
+        image.load()
+    except (UnidentifiedImageError, OSError):
+        converted = convert_phone_photo(source, work / f"{source.stem}.jpg")
+        if not converted:
+            raise OfficeError(
+                f"Unsupported photo format: {source}. Install an HEIC-capable ImageMagick "
+                "or convert the photo to JPEG/PNG."
+            )
+        candidate = converted
+        image = Image.open(candidate)
+        image.load()
+    image = ImageOps.exif_transpose(image)
+    if image.mode != "RGB":
+        background = Image.new("RGB", image.size, "white")
+        if "A" in image.getbands():
+            background.paste(image, mask=image.getchannel("A"))
+        else:
+            background.paste(image)
+        image = background
+    payload = io.BytesIO()
+    image.save(payload, format="JPEG", quality=92, optimize=True)
+    return payload.getvalue(), image.width, image.height
+
+
+def resolved_photo_path(spec_path: Path, value: str) -> Path:
+    path = Path(value).expanduser()
+    return path.resolve() if path.is_absolute() else (spec_path.parent / path).resolve()
+
+
+def inferred_slide_layout(orientations: list[str]) -> str:
+    if orientations == ["landscape"]:
+        return "landscape-single"
+    if orientations == ["portrait"]:
+        return "portrait-single"
+    if orientations == ["landscape", "landscape"]:
+        return "landscape-landscape"
+    if orientations == ["portrait", "landscape"]:
+        return "portrait-landscape"
+    if orientations == ["landscape", "portrait"]:
+        return "landscape-portrait"
+    if orientations == ["portrait", "portrait"]:
+        return "portrait-portrait"
+    raise OfficeError("Photo slides support one or two photos per slide.")
+
+
+def layout_cells(layout: str) -> list[tuple[float, float, float, float]]:
+    width = SLIDE_WIDTH - SLIDE_LEFT - SLIDE_RIGHT
+    height = SLIDE_HEIGHT - SLIDE_PHOTO_TOP - SLIDE_BOTTOM
+    if layout in ("landscape-single", "portrait-single"):
+        return [(SLIDE_LEFT, SLIDE_PHOTO_TOP, width, height)]
+    usable = width - SLIDE_GAP
+    if layout in ("landscape-landscape", "portrait-portrait"):
+        left_width = usable / 2
+    elif layout == "portrait-landscape":
+        left_width = usable * 0.36
+    elif layout == "landscape-portrait":
+        left_width = usable * 0.64
+    else:
+        raise OfficeError(f"Unsupported photo-slide layout: {layout}")
+    right_width = usable - left_width
+    return [
+        (SLIDE_LEFT, SLIDE_PHOTO_TOP, left_width, height),
+        (SLIDE_LEFT + left_width + SLIDE_GAP, SLIDE_PHOTO_TOP, right_width, height),
+    ]
+
+
+def contained_box(cell, image_width: int, image_height: int):
+    x, y, width, height = cell
+    scale = min(width / image_width, height / image_height)
+    rendered_width = image_width * scale
+    rendered_height = image_height * scale
+    return (
+        x + (width - rendered_width) / 2,
+        y + (height - rendered_height) / 2,
+        rendered_width,
+        rendered_height,
+    )
+
+
+def add_slide_text(page, draw, text, frame_style, paragraph_style, value, *, name, x, y, width, height):
+    frame = draw.Frame(
+        name=name,
+        stylename=frame_style,
+        x=inch(x), y=inch(y), width=inch(width), height=inch(height),
+    )
+    box = draw.TextBox()
+    box.addElement(text.P(text=value, stylename=paragraph_style))
+    frame.addElement(box)
+    page.addElement(frame)
+
+
+def cmd_create_odp(args: argparse.Namespace) -> int:
+    (
+        draw, style, text, OpenDocumentPresentation,
+        Image, ImageOps, UnidentifiedImageError,
+    ) = require_presentation_dependencies()
+    spec_path = Path(args.input).expanduser().resolve()
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    slides = spec.get("slides", [])
+    if not slides:
+        raise OfficeError("Photo-slide specification has no slides.")
+    output = Path(args.output).expanduser().resolve()
+    if output.suffix.lower() != ".odp":
+        raise OfficeError("Photo-slide output must use the .odp extension.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    doc = OpenDocumentPresentation()
+    font_name = "Noto Sans CJK JP" if args.profile == "japanese" else "Arial"
+    bold_face_name = f"{font_name} Bold"
+    quoted_font_family = f"'{font_name}'"
+    doc.fontfacedecls.addElement(style.FontFace(
+        name=font_name,
+        fontfamily=quoted_font_family,
+        fontfamilygeneric="swiss",
+        fontpitch="variable",
+    ))
+    doc.fontfacedecls.addElement(style.FontFace(
+        name=bold_face_name,
+        fontfamily=quoted_font_family,
+        fontfamilygeneric="swiss",
+        fontpitch="variable",
+        fontweight="bold",
+        fontadornments="Bold",
+    ))
+    page_layout = style.PageLayout(name="PhotoSlidePage")
+    page_layout.addElement(style.PageLayoutProperties(
+        pagewidth=inch(SLIDE_WIDTH),
+        pageheight=inch(SLIDE_HEIGHT),
+        printorientation="landscape",
+        margintop="0in", marginright="0in", marginbottom="0in", marginleft="0in",
+    ))
+    doc.automaticstyles.addElement(page_layout)
+    master = style.MasterPage(name="PhotoSlideMaster", pagelayoutname=page_layout)
+    doc.masterstyles.addElement(master)
+
+    page_style = style.Style(name="PhotoSlideBackground", family="drawing-page")
+    page_style.addElement(style.DrawingPageProperties(fill="solid", fillcolor="#FAFAF8"))
+    doc.automaticstyles.addElement(page_style)
+    frame_style = style.Style(name="PhotoSlideTextFrame", family="graphic")
+    frame_style.addElement(style.GraphicProperties(fill="none", stroke="none"))
+    doc.automaticstyles.addElement(frame_style)
+    image_style = style.Style(name="PhotoSlideImage", family="graphic")
+    image_style.addElement(style.GraphicProperties(fill="none", stroke="none"))
+    doc.automaticstyles.addElement(image_style)
+    line_style = style.Style(name="PhotoSlideRule", family="graphic")
+    line_style.addElement(style.GraphicProperties(
+        stroke="solid", strokecolor="#8C8C8C", strokewidth="0.75pt",
+    ))
+    doc.automaticstyles.addElement(line_style)
+    title_style = style.Style(name="PhotoSlideTitle", family="paragraph")
+    title_style.addElement(style.ParagraphProperties(
+        textalign="left", margintop="0in", marginbottom="0in",
+    ))
+    title_style.addElement(style.TextProperties(
+        fontname=bold_face_name, fontnameasian=bold_face_name,
+        fontfamily=quoted_font_family, fontfamilyasian=quoted_font_family,
+        fontstylename="Bold", fontstylenameasian="Bold",
+        fontsize="20pt", fontsizeasian="20pt",
+        fontweight="bold", fontweightasian="bold",
+        language="ja" if args.profile == "japanese" else "en",
+        country="JP" if args.profile == "japanese" else "US",
+        languageasian="ja" if args.profile == "japanese" else "en",
+        countryasian="JP" if args.profile == "japanese" else "US",
+        color="#171717",
+    ))
+    doc.automaticstyles.addElement(title_style)
+    number_style = style.Style(name="PhotoSlideNumber", family="paragraph")
+    number_style.addElement(style.ParagraphProperties(
+        textalign="right", margintop="0in", marginbottom="0in",
+    ))
+    number_style.addElement(style.TextProperties(
+        fontname=font_name, fontnameasian=font_name,
+        fontfamily=quoted_font_family, fontfamilyasian=quoted_font_family,
+        fontstylename="Regular", fontstylenameasian="Regular",
+        fontsize="10pt", fontsizeasian="10pt",
+        fontweight="normal", fontweightasian="normal",
+        language="ja" if args.profile == "japanese" else "en",
+        country="JP" if args.profile == "japanese" else "US",
+        languageasian="ja" if args.profile == "japanese" else "en",
+        countryasian="JP" if args.profile == "japanese" else "US",
+        color="#737373",
+    ))
+    doc.automaticstyles.addElement(number_style)
+
+    with tempfile.TemporaryDirectory(prefix="hasunomi-photo-slide-") as tmp:
+        work = Path(tmp)
+        for index, slide_spec in enumerate(slides, start=1):
+            title_value = str(slide_spec.get("title") or spec.get("title") or "Photo Slide")
+            raw_images = slide_spec.get("images", [])
+            if not isinstance(raw_images, list) or len(raw_images) not in (1, 2):
+                raise OfficeError(f"Slide {index} must contain one or two photos.")
+            photos = []
+            for raw in raw_images:
+                source = resolved_photo_path(spec_path, str(raw))
+                payload, width, height = normalized_photo(
+                    source, work, Image, ImageOps, UnidentifiedImageError,
+                )
+                photos.append((source, payload, width, height, photo_orientation(width, height)))
+            orientations = [photo[4] for photo in photos]
+            inferred = inferred_slide_layout(orientations)
+            layout = str(slide_spec.get("layout") or inferred)
+            if layout != inferred:
+                raise OfficeError(
+                    f"Slide {index} layout {layout} does not match photo orientations; expected {inferred}."
+                )
+            cells = layout_cells(layout)
+            page = draw.Page(
+                name=f"slide-{index}",
+                masterpagename=master,
+                stylename=page_style,
+            )
+            add_slide_text(
+                page, draw, text, frame_style, title_style, title_value,
+                name=f"title-{index}", x=SLIDE_LEFT, y=0.22,
+                width=10.9, height=0.38,
+            )
+            add_slide_text(
+                page, draw, text, frame_style, number_style, f"{index:02d}",
+                name=f"number-{index}", x=12.18, y=0.27,
+                width=0.70, height=0.28,
+            )
+            page.addElement(draw.Line(
+                name=f"rule-{index}", stylename=line_style,
+                x1=inch(SLIDE_LEFT), y1="0.71in",
+                x2=inch(SLIDE_WIDTH - SLIDE_RIGHT), y2="0.71in",
+            ))
+            for photo_index, (source, payload, width, height, _) in enumerate(photos):
+                x, y, rendered_width, rendered_height = contained_box(cells[photo_index], width, height)
+                frame = draw.Frame(
+                    name=f"photo-{index}-{photo_index + 1}",
+                    stylename=image_style,
+                    x=inch(x), y=inch(y),
+                    width=inch(rendered_width), height=inch(rendered_height),
+                )
+                href = doc.addPictureFromString(payload, "image/jpeg")
+                frame.addElement(draw.Image(href=href, type="simple", show="embed", actuate="onLoad"))
+                page.addElement(frame)
+            doc.presentation.addElement(page)
+    doc.save(str(output))
+    print(output)
+    return 0
+
+
+def office_content(path: Path) -> str:
+    with zipfile.ZipFile(path) as archive:
+        return archive.read("content.xml").decode("utf-8", errors="replace")
+
+
+def pdf_inspection(path: Path) -> tuple[int | None, list[int], list[str]]:
+    failures: list[str] = []
+    pdfinfo = executable("pdfinfo")
+    pdftotext = executable("pdftotext")
+    if not pdfinfo:
+        return None, [], ["pdfinfo unavailable"]
+    result = subprocess.run([pdfinfo, str(path)], capture_output=True, text=True)
+    if result.returncode:
+        return None, [], ["pdfinfo could not read the PDF"]
+    match = re.search(r"^Pages:\s+(\d+)", result.stdout, re.MULTILINE)
+    pages = int(match.group(1)) if match else None
+    if pages is None:
+        failures.append("page count unavailable")
+    blank_pages: list[int] = []
+    if pages and pdftotext:
+        with tempfile.TemporaryDirectory(prefix="office-verify-") as tmp:
+            for page in range(1, pages + 1):
+                target = Path(tmp) / f"page-{page}.txt"
+                extracted = subprocess.run(
+                    [pdftotext, "-f", str(page), "-l", str(page), str(path), str(target)],
+                    capture_output=True,
+                    text=True,
+                )
+                if extracted.returncode == 0 and not target.read_text(encoding="utf-8", errors="replace").strip():
+                    blank_pages.append(page)
+    return pages, blank_pages, failures
+
+
+def pdf_fonts(path: Path) -> list[dict[str, str]]:
+    inspector = executable("pdffonts")
+    if not inspector:
+        raise OfficeError("pdffonts is required for embedded-font verification.")
+    result = subprocess.run([inspector, str(path)], capture_output=True, text=True)
+    if result.returncode:
+        raise OfficeError((result.stderr or result.stdout or "pdffonts failed").strip())
+    fonts: list[dict[str, str]] = []
+    for line in result.stdout.splitlines()[2:]:
+        fields = line.split()
+        if len(fields) < 8:
+            continue
+        fonts.append({
+            "name": fields[0],
+            "type": " ".join(fields[1:-6]),
+            "embedded": fields[-5],
+            "subset": fields[-4],
+        })
+    return fonts
+
+
+def normalized_font_name(value: str) -> str:
+    value = re.sub(r"^[A-Z]{6}\+", "", value)
+    return re.sub(r"[^a-z0-9]", "", value.casefold())
+
+
+def expected_font_failures(
+    fonts: list[dict[str, str]], family: str, require_bold: bool,
+) -> list[str]:
+    expected = normalized_font_name(family)
+    matching = [font for font in fonts if expected in normalized_font_name(font["name"])]
+    failures: list[str] = []
+    if not matching:
+        return [f"rendered PDF does not use {family}"]
+    if any(font["embedded"].casefold() != "yes" for font in matching):
+        failures.append(f"rendered PDF does not embed every used {family} font")
+    if require_bold and not any("bold" in normalized_font_name(font["name"]) for font in matching):
+        failures.append(f"rendered PDF does not use the Bold face of {family}")
+    return failures
+
+
+def render_office_pdf(path: Path, destination: Path) -> Path:
+    office = executable("soffice", "libreoffice")
+    if not office:
+        raise OfficeError("LibreOffice is required to render this document for verification.")
+    result = subprocess.run(
+        [office, "--headless", "--convert-to", "pdf", "--outdir", str(destination), str(path)],
+        capture_output=True,
+        text=True,
+    )
+    rendered = destination / f"{path.stem}.pdf"
+    if result.returncode or not rendered.is_file():
+        raise OfficeError((result.stderr or result.stdout or "LibreOffice conversion failed").strip())
+    return rendered
+
+
+def cmd_verify(args: argparse.Namespace) -> int:
+    path = Path(args.file).expanduser().resolve()
+    failures: list[str] = []
+    pages = None
+    blank_pages: list[int] = []
+    if not path.is_file():
+        failures.append("file does not exist")
+    elif path.suffix.lower() == ".odt":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                names = set(archive.namelist())
+            if "content.xml" not in names or "styles.xml" not in names:
+                failures.append("invalid ODT package")
+            if "office:text" not in office_content(path):
+                failures.append("ODT has no text body")
+            with tempfile.TemporaryDirectory(prefix="office-render-") as tmp:
+                rendered = render_office_pdf(path, Path(tmp))
+                pages, blank_pages, render_failures = pdf_inspection(rendered)
+                failures.extend(render_failures)
+                if args.expect_font:
+                    failures.extend(expected_font_failures(
+                        pdf_fonts(rendered), args.expect_font, args.require_bold,
+                    ))
+        except zipfile.BadZipFile:
+            failures.append("invalid ZIP container")
+        except OfficeError as error:
+            failures.append(str(error))
+    elif path.suffix.lower() == ".odp":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                names = set(archive.namelist())
+            if "content.xml" not in names or "styles.xml" not in names:
+                failures.append("invalid ODP package")
+            content = office_content(path)
+            slide_count = len(re.findall(r"<draw:page\b", content))
+            image_count = len(re.findall(r"<draw:image\b", content))
+            if slide_count == 0:
+                failures.append("ODP has no slides")
+            if image_count == 0 and "<draw:rect" not in content:
+                failures.append("ODP has no visual content")
+            with tempfile.TemporaryDirectory(prefix="office-render-") as tmp:
+                rendered = render_office_pdf(path, Path(tmp))
+                pages, blank_pages, render_failures = pdf_inspection(rendered)
+                failures.extend(render_failures)
+                if pages is not None and pages != slide_count:
+                    failures.append(f"rendered page count {pages} does not match slide count {slide_count}")
+                if args.expect_font:
+                    failures.extend(expected_font_failures(
+                        pdf_fonts(rendered), args.expect_font, args.require_bold,
+                    ))
+        except zipfile.BadZipFile:
+            failures.append("invalid ZIP container")
+        except OfficeError as error:
+            failures.append(str(error))
+    elif path.suffix.lower() == ".odg":
+        try:
+            with zipfile.ZipFile(path) as archive:
+                names = set(archive.namelist())
+            if "content.xml" not in names or "styles.xml" not in names:
+                failures.append("invalid ODG package")
+            content = office_content(path)
+            if "office:drawing" not in content:
+                failures.append("ODG has no drawing body")
+            drawing_count = len(re.findall(r"<draw:page\b", content))
+            receipt_box_count = len(re.findall(r"draw:name=\"amount-box-", content))
+            if drawing_count == 0:
+                failures.append("ODG has no pages")
+            if receipt_box_count not in (0, 6):
+                failures.append("ODG receipt sheet does not contain six amount boxes")
+            with tempfile.TemporaryDirectory(prefix="office-render-") as tmp:
+                rendered = render_office_pdf(path, Path(tmp))
+                pages, blank_pages, render_failures = pdf_inspection(rendered)
+                failures.extend(render_failures)
+                if pages is not None and pages != drawing_count:
+                    failures.append(
+                        f"rendered page count {pages} does not match drawing page count {drawing_count}"
+                    )
+                if receipt_box_count == 6 and pages is not None and pages != 1:
+                    failures.append(f"rendered receipt sheet has {pages} pages instead of 1")
+                if args.expect_font:
+                    failures.extend(expected_font_failures(
+                        pdf_fonts(rendered), args.expect_font, args.require_bold,
+                    ))
+        except zipfile.BadZipFile:
+            failures.append("invalid ZIP container")
+        except OfficeError as error:
+            failures.append(str(error))
+    elif path.suffix.lower() == ".pdf":
+        pages, blank_pages, pdf_failures = pdf_inspection(path)
+        failures.extend(pdf_failures)
+        if args.expect_font:
+            failures.extend(expected_font_failures(
+                pdf_fonts(path), args.expect_font, args.require_bold,
+            ))
+    else:
+        failures.append("verification supports ODT, ODP, ODG, and PDF")
+    if blank_pages and not args.allow_blank_pages:
+        failures.append("blank pages: " + ", ".join(map(str, blank_pages)))
+    print(json.dumps({
+        "file": str(path), "ok": not failures, "failures": failures,
+        "pages": pages, "blank_pages": blank_pages,
+    }, ensure_ascii=False, indent=2))
+    return 1 if failures else 0
+
+
+def cmd_font_check(args: argparse.Namespace) -> int:
+    _, _, _, _, Image, _, _ = require_presentation_dependencies()
+    with tempfile.TemporaryDirectory(prefix="office-font-check-") as tmp:
+        work = Path(tmp)
+        image = work / "sample.jpg"
+        Image.new("RGB", (640, 360), "#D9D9D9").save(image, format="JPEG")
+        spec = work / "spec.json"
+        spec.write_text(json.dumps({
+            "title": "日本語フォント確認",
+            "slides": [{"title": "日本語フォント確認", "images": [str(image)]}],
+        }, ensure_ascii=False), encoding="utf-8")
+        deck = work / "font-check.odp"
+        with contextlib.redirect_stdout(io.StringIO()):
+            cmd_create_odp(argparse.Namespace(
+                input=str(spec), output=str(deck), profile=args.profile,
+            ))
+        rendered = render_office_pdf(deck, work)
+        fonts = pdf_fonts(rendered)
+        failures = expected_font_failures(fonts, "Noto Sans CJK JP", True)
+        print(json.dumps({
+            "profile": args.profile,
+            "ok": not failures,
+            "failures": failures,
+            "fonts": fonts,
+        }, ensure_ascii=False, indent=2))
+        return 1 if failures else 0
+
+
+def cmd_convert(args: argparse.Namespace) -> int:
+    source = Path(args.input).expanduser().resolve()
+    output = Path(args.output).expanduser().resolve()
+    if not source.is_file():
+        raise OfficeError(f"Input does not exist: {source}")
+    office = executable("soffice", "libreoffice")
+    if not office:
+        raise OfficeError("LibreOffice is unavailable.")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="office-convert-") as tmp:
+        result = subprocess.run(
+            [office, "--headless", "--convert-to", args.format, "--outdir", tmp, str(source)],
+            capture_output=True,
+            text=True,
+        )
+        generated = Path(tmp) / f"{source.stem}.{args.format}"
+        if result.returncode or not generated.is_file():
+            raise OfficeError((result.stderr or result.stdout or "LibreOffice conversion failed").strip())
+        shutil.copy2(generated, output)
+    print(output)
+    return 0
+
+
+def cmd_ocr(args: argparse.Namespace) -> int:
+    tesseract = executable("tesseract")
+    if not tesseract:
+        raise OfficeError("Tesseract OCR is unavailable. Install it or configure another OCR backend.")
+    source = Path(args.input).expanduser().resolve()
+    output = Path(args.output).expanduser().resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="hasunomi-ocr-") as tmp:
+        work = Path(tmp)
+        if source.suffix.lower() == ".pdf":
+            pdftoppm = executable("pdftoppm")
+            if not pdftoppm:
+                raise OfficeError("pdftoppm is required for PDF OCR.")
+            rendered = work / "page"
+            result = subprocess.run([pdftoppm, "-png", "-r", "300", str(source), str(rendered)], capture_output=True, text=True)
+            if result.returncode:
+                raise OfficeError((result.stderr or result.stdout).strip())
+            pages = sorted(work.glob("page-*.png"))
+        else:
+            pages = [source]
+        if not pages:
+            raise OfficeError("No OCR pages were produced.")
+        texts: list[str] = []
+        preprocessing = "not-available"
+        image_tool = executable("magick", "convert")
+        for index, page in enumerate(pages, start=1):
+            prepared = page
+            if image_tool:
+                candidate = work / f"prepared-{index}.png"
+                command = [image_tool]
+                if Path(image_tool).name == "magick":
+                    command.append(str(page))
+                else:
+                    command.append(str(page))
+                command.extend(["-colorspace", "Gray", "-auto-level", "-deskew", "40%", "-sharpen", "0x1", str(candidate)])
+                converted = subprocess.run(command, capture_output=True, text=True)
+                if converted.returncode == 0 and candidate.is_file():
+                    prepared = candidate
+                    preprocessing = "grayscale-auto-level-deskew-sharpen"
+                else:
+                    preprocessing = "failed-used-original"
+            base = work / f"ocr-{index}"
+            result = subprocess.run([tesseract, str(prepared), str(base), "-l", args.lang], capture_output=True, text=True)
+            if result.returncode:
+                raise OfficeError((result.stderr or result.stdout).strip())
+            texts.append(base.with_suffix(".txt").read_text(encoding="utf-8", errors="replace").strip())
+        extracted = "\n\n".join(texts)
+    output.write_text(
+        f"---\nsource: {source.name}\nlanguage: {args.language_name}\n---\n\n# Extracted Text\n\n{extracted}\n",
+        encoding="utf-8",
+    )
+    print(f"engine=tesseract preprocessing={preprocessing} pages={len(pages)}", file=sys.stderr)
+    print(output)
+    return 0
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(prog="general-standard-template-pack")
+    sub = result.add_subparsers(dest="command", required=True)
+    sub.add_parser("validate-pack").set_defaults(func=cmd_validate_pack)
+    create_slides = sub.add_parser("create-odp")
+    create_slides.add_argument("input")
+    create_slides.add_argument("output")
+    create_slides.add_argument("--profile", choices=("default", "japanese"), default="default")
+    create_slides.set_defaults(func=cmd_create_odp)
+    create_receipts = sub.add_parser("create-receipts")
+    create_receipts.add_argument("input")
+    create_receipts.add_argument("output")
+    create_receipts.add_argument("--profile", choices=("default", "japanese"), default="japanese")
+    create_receipts.set_defaults(func=cmd_create_receipts)
+    create_simple_slides = sub.add_parser("create-simple-slides")
+    create_simple_slides.add_argument("output")
+    create_simple_slides.add_argument(
+        "--pages",
+        help="Select and order template pages, for example: 1,3,5,8",
+    )
+    create_simple_slides.set_defaults(func=cmd_create_simple_slides)
+    create_newsletter = sub.add_parser("create-newsletter")
+    create_newsletter.add_argument("output")
+    create_newsletter.add_argument(
+        "--pages",
+        help="Select and order template pages, for example: 1,2,4,8",
+    )
+    create_newsletter.set_defaults(func=cmd_create_newsletter)
+    create_flyer = sub.add_parser("create-flyer")
+    create_flyer.add_argument("output")
+    create_flyer.set_defaults(func=cmd_create_flyer)
+    return result
+
+
+if __name__ == "__main__":
+    arguments = parser().parse_args()
+    try:
+        raise SystemExit(arguments.func(arguments))
+    except OfficeError as error:
+        print(f"office-tool: {error}", file=sys.stderr)
+        raise SystemExit(2)

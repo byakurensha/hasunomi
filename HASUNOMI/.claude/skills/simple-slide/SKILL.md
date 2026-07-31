@@ -12,7 +12,7 @@ description: Create an editable Japanese 16:9 presentation from the bundled elev
 この生成コマンドを使いません。
 
 ```text
-python3 system/office-tool/office-tool create-simple-slides OUTPUT.odp \
+python3 system/template-packs/general-standard/template-pack create-simple-slides OUTPUT.odp \
   --pages 1,3,6,8,11
 python3 system/office-tool/office-tool verify OUTPUT.odp \
   --expect-font "Noto Sans CJK JP" --require-bold

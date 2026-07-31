@@ -12,7 +12,7 @@ description: Create an editable Japanese A4 event flyer from the bundled single-
 場合はこの生成コマンドを使いません。
 
 ```text
-python3 system/office-tool/office-tool create-flyer OUTPUT.odg
+python3 system/template-packs/general-standard/template-pack create-flyer OUTPUT.odg
 python3 system/office-tool/office-tool verify OUTPUT.odg \
   --expect-font "Noto Sans CJK JP" --require-bold
 ```

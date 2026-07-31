@@ -1232,6 +1232,7 @@ def cmd_update(args: argparse.Namespace) -> int:
             raise SystemExit("UPDATE.md is required at the update payload root.")
         stamp = now().strftime("%Y%m%d-%H%M%S")
         backup_root = root / "UPDATES" / stamp
+        # Template packs live inside system so a legacy updater can install them.
         replaceable = [
             ".claude/settings.json", ".claude/rules", ".claude/skills",
             "system", ".gitignore", "manual.txt", "マニュアル.txt", "UPDATE.md",

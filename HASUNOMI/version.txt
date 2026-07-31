@@ -1,4 +1,11 @@
-HASUNOMI 1.8.0
+HASUNOMI 1.8.1
+
+- General standard document layouts now live in the optional
+  `template-packs/general-standard/` pack. Generic Office generation,
+  conversion, verification, fonts, and OCR remain available through
+  `system/office-tool/office-tool` even when a template pack is absent.
+- The existing standard-template versus Free design choice, output formats,
+  and Desktop OUTBOX delivery path are unchanged.
 
 - Materials registration ignores known operating-system metadata without
   deleting original files. Existing noise entries are pruned at an explicit

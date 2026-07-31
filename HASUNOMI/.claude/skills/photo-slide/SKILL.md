@@ -40,11 +40,11 @@ possible inside the remaining area.
 ## Build
 
 Create a JSON specification based on the example in
-`system/office-tool/bundled-templates/photo-slide/example.json`. Paths may be
+`system/template-packs/general-standard/templates/photo-slide/example.json`. Paths may be
 absolute or relative to the JSON file.
 
 ```sh
-python3 system/office-tool/office-tool create-odp SPEC.json OUTPUT.odp --profile japanese
+python3 system/template-packs/general-standard/template-pack create-odp SPEC.json OUTPUT.odp --profile japanese
 python3 system/office-tool/office-tool verify OUTPUT.odp \
   --expect-font "Noto Sans CJK JP" --require-bold
 ```

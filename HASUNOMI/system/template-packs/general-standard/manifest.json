@@ -1,0 +1,51 @@
+{
+  "id": "general-standard",
+  "version": "1",
+  "kind": "general-template-pack",
+  "templates": {
+    "a4": {
+      "command": "system/office-tool/office-tool create-odt",
+      "required": [
+        "templates/a4/README.md",
+        "templates/a4/example.json",
+        "templates/a4/meeting-minutes-example.json",
+        "templates/a4/meeting-resume-example.json"
+      ]
+    },
+    "photo-slide": {
+      "command": "template-pack create-odp",
+      "required": [
+        "templates/photo-slide/README.md",
+        "templates/photo-slide/example.json"
+      ]
+    },
+    "receipt-six-up": {
+      "command": "template-pack create-receipts",
+      "required": [
+        "templates/receipt-six-up/README.md",
+        "templates/receipt-six-up/example.json"
+      ]
+    },
+    "simple-slide": {
+      "command": "template-pack create-simple-slides",
+      "required": [
+        "templates/simple-slide/README.md",
+        "templates/simple-slide/template.odp"
+      ]
+    },
+    "newsletter": {
+      "command": "template-pack create-newsletter",
+      "required": [
+        "templates/newsletter/README.md",
+        "templates/newsletter/template.odg"
+      ]
+    },
+    "flyer": {
+      "command": "template-pack create-flyer",
+      "required": [
+        "templates/flyer/README.md",
+        "templates/flyer/template.odg"
+      ]
+    }
+  }
+}

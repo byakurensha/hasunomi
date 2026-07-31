@@ -12,7 +12,7 @@ HASUNOMIは、Visual Studio Codeの公式Claude Code拡張を、整理された�
 
 現在のソースバージョン：
 
-- HASUNOMI：`1.8.0`
+- HASUNOMI：`1.8.1`
 - GLM + DeepSeek Gateway Add-on：`2.0.0`
 
 利用者向けZIPはGitHub Releasesへ添付します。このリポジトリにはAPIキー、資格情報、白蓮社内部版、内部ランタイム設定を含めません。

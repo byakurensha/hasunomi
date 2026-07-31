@@ -12,7 +12,7 @@ description: Create an editable Japanese A4 newsletter from the bundled eight-pa
 自由制作が選ばれた場合はこの生成コマンドを使いません。
 
 ```text
-python3 system/office-tool/office-tool create-newsletter OUTPUT.odg \
+python3 system/template-packs/general-standard/template-pack create-newsletter OUTPUT.odg \
   --pages 1,2,3,5,7,8
 python3 system/office-tool/office-tool verify OUTPUT.odg \
   --expect-font "Noto Sans CJK JP" --require-bold

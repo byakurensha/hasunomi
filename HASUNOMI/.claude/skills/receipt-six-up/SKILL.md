@@ -38,12 +38,12 @@ a different template.
 ## Create and verify
 
 Prepare a JSON specification using
-`system/office-tool/bundled-templates/receipt-six-up/example.json`. The `issuer`
+`system/template-packs/general-standard/templates/receipt-six-up/example.json`. The `issuer`
 is shared by all six receipts. `receipts` may contain zero to six entries; any
 missing entries remain blank for handwriting.
 
 ```text
-python3 system/office-tool/office-tool create-receipts SPEC.json OUTPUT.odg --profile japanese
+python3 system/template-packs/general-standard/template-pack create-receipts SPEC.json OUTPUT.odg --profile japanese
 python3 system/office-tool/office-tool verify OUTPUT.odg \
   --expect-font "Noto Sans CJK JP" --require-bold
 ```
