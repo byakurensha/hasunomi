@@ -7,7 +7,7 @@ HASUNOMIは、Visual Studio Codeの公式Claude Code拡張を、整理された�
 ## ダウンロード
 
 - [HASUNOMI最新版をZIPでダウンロード](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-latest.zip)
-- [任意のGLM + DeepSeek GatewayをZIPでダウンロード](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-GLM-Gateway-Add-on-latest.zip)
+- [任意のGLM + DeepSeek GatewayをZIPでダウンロード](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-Gateway-Add-on-latest.zip)
 - [初心者向け導入手順](https://byakurensha.lotusvillage.online/hasunomi/)
 
 現在のソースバージョン：
@@ -45,7 +45,7 @@ Excel、画像が多い案件でも、通常の作業で全ファイルを読み
 
 ```text
 HASUNOMI/                         公開スターターパックのソース
-add-ons/glm-deepseek-gateway/    任意の公開Gatewayソース
+add-ons/hasunomi-gateway/    任意の公開Gatewayソース
 scripts/validate.sh              公開境界の検証
 ```
 

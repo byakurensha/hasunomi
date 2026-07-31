@@ -13,15 +13,15 @@ from typing import Any, Dict
 
 
 HOME = Path.home()
-SHARE = HOME / ".local/share/glm-gateway"
-CONFIG_DIR = HOME / ".config/glm-gateway"
+SHARE = HOME / ".local/share/hasunomi-gateway"
+CONFIG_DIR = HOME / ".config/hasunomi-gateway"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 RUNTIME = SHARE / "runtime"
 LOG_DIR = SHARE / "logs"
 PID_FILE = LOG_DIR / "gateway.pid"
 LOG_FILE = LOG_DIR / "gateway.log"
-SERVER = RUNTIME / "glm-gateway-server"
-WRAPPER = RUNTIME / "glm-gateway-wrapper"
+SERVER = RUNTIME / "hasunomi-gateway-server"
+WRAPPER = RUNTIME / "hasunomi-gateway-wrapper"
 USER_DATA = SHARE / "vscode-user-data"
 EXTENSIONS = SHARE / "vscode-extensions"
 
@@ -59,7 +59,7 @@ def load_key(config: Dict[str, Any], provider: str) -> str:
     path = key_path(config, provider)
     if not path.is_file():
         raise GatewayError(
-            f"{provider} API key is missing; run: {HOME}/bin/glm-gateway key {provider}"
+            f"{provider} API key is missing; run: {HOME}/bin/hasunomi-gateway key {provider}"
         )
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith(f"{env_name}="):
@@ -113,7 +113,7 @@ def _pid_is_gateway(pid: int) -> bool:
         )
     except OSError:
         return False
-    return result.returncode == 0 and "glm-gateway-server" in result.stdout
+    return result.returncode == 0 and "hasunomi-gateway-server" in result.stdout
 
 
 def stop_gateway() -> None:
@@ -141,26 +141,26 @@ def server_environment(config: Dict[str, Any]) -> Dict[str, str]:
     environment = os.environ.copy()
     environment.update(
         {
-            "GLM_GATEWAY_ZAI_KEY_FILE": str(key_path(config, "zai")),
-            "GLM_GATEWAY_OPENROUTER_KEY_FILE": str(key_path(config, "openrouter")),
-            "GLM_GATEWAY_DEEPSEEK_KEY_FILE": str(key_path(config, "deepseek")),
-            "GLM_GATEWAY_TEXT_MODEL": str(config.get("text_model", "glm-5.2")),
-            "GLM_GATEWAY_OPENROUTER_MODEL": str(
+            "HASUNOMI_GATEWAY_ZAI_KEY_FILE": str(key_path(config, "zai")),
+            "HASUNOMI_GATEWAY_OPENROUTER_KEY_FILE": str(key_path(config, "openrouter")),
+            "HASUNOMI_GATEWAY_DEEPSEEK_KEY_FILE": str(key_path(config, "deepseek")),
+            "HASUNOMI_GATEWAY_TEXT_MODEL": str(config.get("text_model", "glm-5.2")),
+            "HASUNOMI_GATEWAY_OPENROUTER_MODEL": str(
                 config.get("openrouter_model", "deepseek/deepseek-v4-pro")
             ),
-            "GLM_GATEWAY_DEEPSEEK_MODEL": str(
+            "HASUNOMI_GATEWAY_DEEPSEEK_MODEL": str(
                 config.get("deepseek_model", "deepseek-v4-pro")
             ),
-            "GLM_GATEWAY_VISION_MODEL": str(config.get("vision_model", "glm-4.6v")),
-            "GLM_GATEWAY_ZAI_ANTHROPIC_URL": str(config.get("zai_anthropic_url")),
-            "GLM_GATEWAY_OPENROUTER_ANTHROPIC_URL": str(
+            "HASUNOMI_GATEWAY_VISION_MODEL": str(config.get("vision_model", "glm-4.6v")),
+            "HASUNOMI_GATEWAY_ZAI_ANTHROPIC_URL": str(config.get("zai_anthropic_url")),
+            "HASUNOMI_GATEWAY_OPENROUTER_ANTHROPIC_URL": str(
                 config.get("openrouter_anthropic_url")
             ),
-            "GLM_GATEWAY_DEEPSEEK_ANTHROPIC_URL": str(
+            "HASUNOMI_GATEWAY_DEEPSEEK_ANTHROPIC_URL": str(
                 config.get("deepseek_anthropic_url")
             ),
-            "GLM_GATEWAY_VISION_URL": str(config.get("vision_url")),
-            "GLM_GATEWAY_PORT": str(int(config.get("port", 8794))),
+            "HASUNOMI_GATEWAY_VISION_URL": str(config.get("vision_url")),
+            "HASUNOMI_GATEWAY_PORT": str(int(config.get("port", 8794))),
         }
     )
     environment.pop("ZAI_API_KEY", None)
@@ -172,8 +172,8 @@ def server_environment(config: Dict[str, Any]) -> Dict[str, str]:
 def ensure_gateway(config: Dict[str, Any]) -> None:
     if not any(key_path(config, provider).is_file() for provider in KEY_SPECS):
         raise GatewayError(
-            "no API key is configured; run glm-gateway key zai, "
-            "glm-gateway key openrouter, or glm-gateway key deepseek"
+            "no API key is configured; run hasunomi-gateway key zai, "
+            "hasunomi-gateway key openrouter, or hasunomi-gateway key deepseek"
         )
     if health_matches(config):
         return
@@ -207,7 +207,7 @@ def claude_environment(config: Dict[str, Any]) -> Dict[str, str]:
     base = gateway_url(config, "").rstrip("/")
     environment.update(
         {
-            "ANTHROPIC_AUTH_TOKEN": "local-glm-gateway",
+            "ANTHROPIC_AUTH_TOKEN": "local-hasunomi-gateway",
             "ANTHROPIC_BASE_URL": base,
             "ANTHROPIC_DEFAULT_OPUS_MODEL": "hasunomi-glm",
             "ANTHROPIC_DEFAULT_SONNET_MODEL": "hasunomi-deepseek-openrouter",
@@ -228,7 +228,7 @@ def local_message(config: Dict[str, Any], body: Dict[str, Any]) -> Dict[str, Any
         data=json.dumps(body).encode(),
         headers={
             "Content-Type": "application/json",
-            "x-api-key": "local-glm-gateway",
+            "x-api-key": "local-hasunomi-gateway",
             "anthropic-version": "2023-06-01",
         },
         method="POST",

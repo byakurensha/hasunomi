@@ -1,4 +1,4 @@
-# Apply HASUNOMI GLM Gateway Add-on
+# Apply HASUNOMI Gateway Add-on
 
 This file is for the AI that manages the recipient's main environment.
 
@@ -28,9 +28,9 @@ user's normal VS Code profile, existing projects, memory, outputs, and secrets.
    run the command or commands for the providers they want:
 
    ```bash
-   ~/bin/glm-gateway key zai          # Opus; also image/PDF
-   ~/bin/glm-gateway key openrouter   # Sonnet; OpenRouter
-   ~/bin/glm-gateway key deepseek     # Haiku; direct DeepSeek
+   ~/bin/hasunomi-gateway key zai          # Opus; also image/PDF
+   ~/bin/hasunomi-gateway key openrouter   # Sonnet; OpenRouter
+   ~/bin/hasunomi-gateway key deepseek     # Haiku; direct DeepSeek
    ```
 
    Do not imply that all three are required.
@@ -38,8 +38,8 @@ user's normal VS Code profile, existing projects, memory, outputs, and secrets.
 7. After the user says at least one key was entered, run:
 
    ```bash
-   ~/bin/glm-gateway status
-   ~/bin/glm-gateway doctor --live
+   ~/bin/hasunomi-gateway status
+   ~/bin/hasunomi-gateway doctor --live
    ```
 
    Report the actual provider shown for Opus, Sonnet, and Haiku. If image or
@@ -49,8 +49,8 @@ user's normal VS Code profile, existing projects, memory, outputs, and secrets.
    optional checks without copying their contents into chat or logs:
 
    ```bash
-   ~/bin/glm-gateway doctor --image /absolute/path/to/image
-   ~/bin/glm-gateway doctor --pdf /absolute/path/to/pdf
+   ~/bin/hasunomi-gateway doctor --image /absolute/path/to/image
+   ~/bin/hasunomi-gateway doctor --pdf /absolute/path/to/pdf
    ```
 
 9. Report the installed version, workspace, doctor results, and launch command.

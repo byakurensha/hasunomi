@@ -33,22 +33,22 @@ if sys.version_info < (3, 9):
     raise SystemExit("NG: Python 3.9 or newer is required")
 PY
 
-SHARE="$HOME/.local/share/glm-gateway"
-CONFIG="$HOME/.config/glm-gateway"
+SHARE="$HOME/.local/share/hasunomi-gateway"
+CONFIG="$HOME/.config/hasunomi-gateway"
 BIN="$HOME/bin"
-STAGE="$(mktemp -d "${TMPDIR:-/tmp}/glm-gateway-install.XXXXXX")"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/hasunomi-gateway-install.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$STAGE/runtime" "$SHARE" "$CONFIG" "$BIN"
 cp -R "$ROOT/runtime/." "$STAGE/runtime/"
-chmod 755 "$STAGE/runtime/glm-gateway" \
-  "$STAGE/runtime/glm-gateway-wrapper" \
-  "$STAGE/runtime/glm-gateway-server"
+chmod 755 "$STAGE/runtime/hasunomi-gateway" \
+  "$STAGE/runtime/hasunomi-gateway-wrapper" \
+  "$STAGE/runtime/hasunomi-gateway-server"
 
 rm -rf "$SHARE/runtime"
 mv "$STAGE/runtime" "$SHARE/runtime"
 cp "$ROOT/version.txt" "$SHARE/version.txt"
-ln -sfn "$SHARE/runtime/glm-gateway" "$BIN/glm-gateway"
+ln -sfn "$SHARE/runtime/hasunomi-gateway" "$BIN/hasunomi-gateway"
 
 python3 - "$WORKSPACE" "$CONFIG/config.json" "$ROOT/version.txt" <<'PY'
 import json
@@ -126,7 +126,7 @@ os.chmod(temporary, 0o600)
 temporary.replace(path)
 PY
 
-"$BIN/glm-gateway" configure
+"$BIN/hasunomi-gateway" configure
 
 cat <<EOF
 OK: GLM + DeepSeek Gateway Add-on installed.
@@ -135,17 +135,17 @@ Normal VS Code settings were not changed.
 Official Exa search MCP was registered in the HASUNOMI workspace.
 
 Configure at least one text provider. Each command is independent:
-  $BIN/glm-gateway key zai          # Opus: GLM-5.2; also enables image/PDF
-  $BIN/glm-gateway key openrouter   # Sonnet: DeepSeek V4 Pro via OpenRouter
-  $BIN/glm-gateway key deepseek     # Haiku: DeepSeek V4 Pro direct
+  $BIN/hasunomi-gateway key zai          # Opus: GLM-5.2; also enables image/PDF
+  $BIN/hasunomi-gateway key openrouter   # Sonnet: DeepSeek V4 Pro via OpenRouter
+  $BIN/hasunomi-gateway key deepseek     # Haiku: DeepSeek V4 Pro direct
 
 You may configure all three, but it is not required:
-  $BIN/glm-gateway key all
+  $BIN/hasunomi-gateway key all
 
 Then verify and launch:
-  $BIN/glm-gateway status
-  $BIN/glm-gateway doctor --live
-  $BIN/glm-gateway launch
+  $BIN/hasunomi-gateway status
+  $BIN/hasunomi-gateway doctor --live
+  $BIN/hasunomi-gateway launch
 
 On first launch, approve the project MCP server named exa if Claude Code asks.
 EOF

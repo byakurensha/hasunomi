@@ -14,43 +14,43 @@ from urllib.parse import urlparse
 
 
 ZAI_ANTHROPIC_URL = os.environ.get(
-    "GLM_GATEWAY_ZAI_ANTHROPIC_URL", "https://api.z.ai/api/anthropic/v1/messages"
+    "HASUNOMI_GATEWAY_ZAI_ANTHROPIC_URL", "https://api.z.ai/api/anthropic/v1/messages"
 )
 OPENROUTER_ANTHROPIC_URL = os.environ.get(
-    "GLM_GATEWAY_OPENROUTER_ANTHROPIC_URL", "https://openrouter.ai/api/v1/messages"
+    "HASUNOMI_GATEWAY_OPENROUTER_ANTHROPIC_URL", "https://openrouter.ai/api/v1/messages"
 )
 DEEPSEEK_ANTHROPIC_URL = os.environ.get(
-    "GLM_GATEWAY_DEEPSEEK_ANTHROPIC_URL", "https://api.deepseek.com/anthropic/v1/messages"
+    "HASUNOMI_GATEWAY_DEEPSEEK_ANTHROPIC_URL", "https://api.deepseek.com/anthropic/v1/messages"
 )
 VISION_URL = os.environ.get(
-    "GLM_GATEWAY_VISION_URL", "https://api.z.ai/api/paas/v4/chat/completions"
+    "HASUNOMI_GATEWAY_VISION_URL", "https://api.z.ai/api/paas/v4/chat/completions"
 )
-GLM_MODEL = os.environ.get("GLM_GATEWAY_TEXT_MODEL", "glm-5.2")
+GLM_MODEL = os.environ.get("HASUNOMI_GATEWAY_TEXT_MODEL", "glm-5.2")
 OPENROUTER_MODEL = os.environ.get(
-    "GLM_GATEWAY_OPENROUTER_MODEL", "deepseek/deepseek-v4-pro"
+    "HASUNOMI_GATEWAY_OPENROUTER_MODEL", "deepseek/deepseek-v4-pro"
 )
 DEEPSEEK_DIRECT_MODEL = os.environ.get(
-    "GLM_GATEWAY_DEEPSEEK_MODEL", "deepseek-v4-pro"
+    "HASUNOMI_GATEWAY_DEEPSEEK_MODEL", "deepseek-v4-pro"
 )
-VISION_MODEL = os.environ.get("GLM_GATEWAY_VISION_MODEL", "glm-4.6v")
+VISION_MODEL = os.environ.get("HASUNOMI_GATEWAY_VISION_MODEL", "glm-4.6v")
 VISION_KEY_ENV_NAME = "ZAI_API_KEY"
 VISION_KEY_ENV_FILE = Path(
-    os.environ.get("GLM_GATEWAY_ZAI_KEY_FILE", str(Path.home() / ".config/glm-gateway/zai.env"))
+    os.environ.get("HASUNOMI_GATEWAY_ZAI_KEY_FILE", str(Path.home() / ".config/hasunomi-gateway/zai.env"))
 )
 OPENROUTER_KEY_ENV_FILE = Path(
     os.environ.get(
-        "GLM_GATEWAY_OPENROUTER_KEY_FILE",
-        str(Path.home() / ".config/glm-gateway/openrouter.env"),
+        "HASUNOMI_GATEWAY_OPENROUTER_KEY_FILE",
+        str(Path.home() / ".config/hasunomi-gateway/openrouter.env"),
     )
 )
 DEEPSEEK_KEY_FILE = Path(
     os.environ.get(
-        "GLM_GATEWAY_DEEPSEEK_KEY_FILE",
-        str(Path.home() / ".config/glm-gateway/deepseek.env"),
+        "HASUNOMI_GATEWAY_DEEPSEEK_KEY_FILE",
+        str(Path.home() / ".config/hasunomi-gateway/deepseek.env"),
     )
 )
-TIMEOUT_SECONDS = int(os.environ.get("GLM_GATEWAY_TIMEOUT_SECONDS", "240"))
-ATTEMPTS = int(os.environ.get("GLM_GATEWAY_ATTEMPTS", "2"))
+TIMEOUT_SECONDS = int(os.environ.get("HASUNOMI_GATEWAY_TIMEOUT_SECONDS", "240"))
+ATTEMPTS = int(os.environ.get("HASUNOMI_GATEWAY_ATTEMPTS", "2"))
 
 
 def load_api_key(env_name: str, env_file: Path) -> str:
@@ -108,8 +108,8 @@ def first_available(names: list[str]) -> dict[str, Any]:
         if key_available(profile["key_env"], profile["key_file"]):
             return profile
     raise RuntimeError(
-        "no provider API key is configured; run glm-gateway key zai, "
-        "glm-gateway key openrouter, or glm-gateway key deepseek"
+        "no provider API key is configured; run hasunomi-gateway key zai, "
+        "hasunomi-gateway key openrouter, or hasunomi-gateway key deepseek"
     )
 
 
@@ -532,8 +532,8 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    host = os.environ.get("GLM_GATEWAY_HOST", "127.0.0.1")
-    port = int(os.environ.get("GLM_GATEWAY_PORT", "8794"))
+    host = os.environ.get("HASUNOMI_GATEWAY_HOST", "127.0.0.1")
+    port = int(os.environ.get("HASUNOMI_GATEWAY_PORT", "8794"))
     server = ThreadingHTTPServer((host, port), Handler)
     print(
         f"HASUNOMI model gateway listening on http://{host}:{port} "

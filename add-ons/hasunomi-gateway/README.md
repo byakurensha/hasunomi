@@ -1,4 +1,4 @@
-# HASUNOMI GLM + DeepSeek Gateway Add-on
+# HASUNOMI Gateway Add-on
 
 This optional add-on gives a HASUNOMI workspace a lower-cost Claude Code
 runtime and current web search without changing the user's normal VS Code
@@ -17,7 +17,7 @@ profile.
 The three text keys are optional and independent. If a preferred provider has
 no key, that slot falls back to another configured provider. One configured
 text provider is enough to run all three Claude Code slots. Run
-`glm-gateway status` to see the actual provider and model selected for each
+`hasunomi-gateway status` to see the actual provider and model selected for each
 slot. Image and PDF analysis specifically requires the Z.AI key.
 
 ## Requirements
@@ -38,19 +38,19 @@ can install every non-secret component. When it reaches the key step, enter the
 key yourself in a local terminal:
 
 ```bash
-~/bin/glm-gateway key zai          # Opus; also image/PDF
-~/bin/glm-gateway key openrouter   # Sonnet; OpenRouter
-~/bin/glm-gateway key deepseek     # Haiku; direct DeepSeek
+~/bin/hasunomi-gateway key zai          # Opus; also image/PDF
+~/bin/hasunomi-gateway key openrouter   # Sonnet; OpenRouter
+~/bin/hasunomi-gateway key deepseek     # Haiku; direct DeepSeek
 ```
 
 Enter only the providers you want. Keys are hidden while typing and stored in
-separate files under `~/.config/glm-gateway/` with mode `600`.
+separate files under `~/.config/hasunomi-gateway/` with mode `600`.
 
 After installation:
 
 ```bash
-~/bin/glm-gateway doctor --live
-~/bin/glm-gateway launch
+~/bin/hasunomi-gateway doctor --live
+~/bin/hasunomi-gateway launch
 ```
 
 The installer safely merges Exa into the workspace `.mcp.json`. It does not
@@ -61,24 +61,24 @@ server already named `exa` is never overwritten.
 ## Commands
 
 ```text
-glm-gateway key PROVIDER        Store one of: zai, openrouter, deepseek
-glm-gateway key all             Store all three keys
-glm-gateway status              Show local runtime state
-glm-gateway doctor              Verify installation without an API request
-glm-gateway doctor --live       Verify a real GLM-5.2 response
-glm-gateway doctor --image FILE Verify image routing too
-glm-gateway doctor --pdf FILE   Verify PDF routing too
-glm-gateway launch              Open the isolated VS Code environment
-glm-gateway stop                Stop the local gateway
-glm-gateway uninstall           Remove runtime, isolated VS Code, and key
+hasunomi-gateway key PROVIDER        Store one of: zai, openrouter, deepseek
+hasunomi-gateway key all             Store all three keys
+hasunomi-gateway status              Show local runtime state
+hasunomi-gateway doctor              Verify installation without an API request
+hasunomi-gateway doctor --live       Verify a real GLM-5.2 response
+hasunomi-gateway doctor --image FILE Verify image routing too
+hasunomi-gateway doctor --pdf FILE   Verify PDF routing too
+hasunomi-gateway launch              Open the isolated VS Code environment
+hasunomi-gateway stop                Stop the local gateway
+hasunomi-gateway uninstall           Remove runtime, isolated VS Code, and key
 ```
 
 ## Files
 
 ```text
-~/.local/share/glm-gateway/   runtime, logs, isolated VS Code data
-~/.config/glm-gateway/       configuration and protected API keys
-~/bin/glm-gateway            single command entry
+~/.local/share/hasunomi-gateway/   runtime, logs, isolated VS Code data
+~/.config/hasunomi-gateway/       configuration and protected API keys
+~/bin/hasunomi-gateway            single command entry
 ```
 
 No scheduler, background login item, public listener, account proxy, or remote

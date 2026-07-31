@@ -13,7 +13,7 @@ A4 event flyer.
 ## Downloads
 
 - [Download the latest HASUNOMI ZIP](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-latest.zip)
-- [Download the optional GLM + DeepSeek Gateway ZIP](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-GLM-Gateway-Add-on-latest.zip)
+- [Download the optional GLM + DeepSeek Gateway ZIP](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-Gateway-Add-on-latest.zip)
 - [Beginner setup guide](https://byakurensha.lotusvillage.online/hasunomi/)
 
 Current source versions:
@@ -62,7 +62,7 @@ implementation. It is not another automatic task and runs only when needed.
 
 ```text
 HASUNOMI/                         public starter workspace source
-add-ons/glm-deepseek-gateway/    optional public gateway source
+add-ons/hasunomi-gateway/    optional public gateway source
 scripts/validate.sh              public-boundary validation
 ```
 
