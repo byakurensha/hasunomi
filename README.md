@@ -1,76 +1,91 @@
-# HASUNOMI
+# dc-gmail-bridge — Delta Chat ⇄ Gmail ブリッジ（汎用・単一ファイル版）
 
-[日本語](README.ja.md)
+Delta Chat の 1 対 1 チャットと Gmail を結ぶ単一ファイルのブリッジです。
+指定 Gmail ラベルに付いた受信メールを**読み取りのみ**で Delta Chat へ転送し、
+Delta Chat での返信・コマンドを Gmail の送信として処理します。
 
-HASUNOMI is a small starter workspace for the official Claude Code extension
-in Visual Studio Code. It organizes sessions, source material, editable office
-documents, project records, reusable memory, and explicit handoff folders
-without replacing Claude Code itself. It includes Japanese editable templates
-for a standard A4 document, photo slides, an exact A4 six-up receipt sheet, an
-eleven-layout simple presentation, an eight-page newsletter, and a one-page
-A4 event flyer.
+- **受信は指定ラベルのみ**: `DC_BRIDGE_LABEL`（既定 `DC-Bridge`）ラベルのメールだけを対象とします。
+  元メールは Gmail の Inbox に残ります（Gmail に完全な記録を保つ設計）。
+- **転送は読み取りのみ**: メール本文・添付の取得は読み取り API のみ。ラベルの作成・削除はしません。
+- **送信はユーザー承認モデル**: 送信は Delta Chat で送られてきたユーザーのメッセージが承認です
+  （後述）。
 
-## Downloads
+## 動作要件
 
-- [Download the latest HASUNOMI ZIP](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-latest.zip)
-- [Download the optional GLM + DeepSeek Gateway ZIP](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-Gateway-Add-on-latest.zip)
-- [Beginner setup guide](https://byakurensha.lotusvillage.online/hasunomi/)
+- Python 3.10 以上
+- `deltachat_rpc_client`（pip）と `deltachat-rpc-server`（Delta Chat RPC サーバー実行ファイル）
+- Gmail API 用 OAuth トークン（環境変数 `GOOGLE_GMAIL_TOKEN_JSON` にトークン JSON を入れます）
+- Delta Chat のアカウントセットアップ済み（RPC の accounts ディレクトリに 1 アカウント）
 
-Current source versions:
+## セットアップ手順
 
-- HASUNOMI: `1.8.1`
-- GLM + DeepSeek Gateway Add-on: `2.0.0`
+1. **配置**: スクリプト 1 ファイル（`dc-gmail-bridge.py`）を任意のディレクトリに置きます。
+   スクリプトの配置ディレクトリを以下 `%BASE` と呼びます。
+2. **venv 作成とライブラリ導入**:
+   ```sh
+   cd %BASE
+   python3 -m venv .venv
+   .venv/bin/pip install deltachat_rpc_client
+   ```
+3. **RPC サーバーの配置**: `deltachat-rpc-server` 実行ファイルを
+   `%BASE/.venv/bin/deltachat-rpc-server` に置いてください（スクリプトはここを既定値として探します）。
+   Delta Chat 本体の配布物から取得するか、配布元の手順に従って配置します。
+4. **Delta Chat アカウントのセットアップ**: `%BASE/accounts` に 1 アカウントが設定されている状態にします
+   （deltachat-rpc-server の accounts ディレクトリを `%BASE/accounts` として使う前提）。
+5. **環境変数（秘密の値はコードに書かず env 経由で渡します）**:
+   - `GOOGLE_GMAIL_TOKEN_JSON`（必須）: Gmail API のトークン JSON
+     （`{"access_token": "...", "refresh_token": "...", ...}` の形式）。
+   - `DC_BRIDGE_OAUTH_CLIENT_JSON`（任意）: OAuth クライアント情報 JSON
+     （`client_id` / `client_secret` / `token_uri` 入り。Google の「OAuth クライアントの
+     秘密鍵」ファイルと同じ形式、または `{"installed": {...}}` 形式も可）。
+     **設定しているときだけ** access_token 期限切れ時のリフレッシュを行います。
+     未設定の場合はリフレッシュせずトークンをそのまま使い、リフレッシュはユーザー側で処理してください。
+   - `DC_BRIDGE_LABEL`（任意・既定 `DC-Bridge`）: 対象とする Gmail ラベル名。
+   - `DC_BRIDGE_POLL_SEC`（任意・既定 `180`）: ラベル poll 間隔（秒）。
+   - `DC_BRIDGE_STATE_DIR`（任意・既定 `%BASE/state`）: 状態 JSON・添付の保存先ディレクトリ。
+6. **Gmail ラベルの作成**: Gmail 側でラベル `DC-Bridge`（または `DC_BRIDGE_LABEL` で指定した名前）を
+   作成し、転送したいメールに付けるようにします（例: フィルタで自動付与）。ラベルが存在しない間、
+   ブリッジは 60 秒ごとに再試行します。
+7. **初回起動**:
+   ```sh
+   cd %BASE
+   .venv/bin/python dc-gmail-bridge.py
+   ```
+   起動時に送信先 chat_id を自動判定します（後述）。状態は `%BASE/state/bridge-state.json`
+   （ロック付きアトミック更新）、ログは `%BASE/output/bridge.log` に残ります。
 
-Release ZIP files are attached to GitHub Releases. The repository source does
-not contain API keys, credentials, the BYAKURENSHA internal overlay, or private
-runtime configuration.
+### chat_id の自動判定
 
-## Update an existing workspace
+送信先の Delta Chat 1 対 1 チャットは、起動時に次の規則で決まります。
 
-1. Download the [latest HASUNOMI ZIP](https://github.com/byakurensha/hasunomi/releases/latest/download/HASUNOMI-latest.zip). Do not manually extract its contents over your existing `GENERAL` folder.
-2. Open your existing `GENERAL` folder as the VS Code root and start a new Claude Code session.
-3. Tell Claude Code where the downloaded ZIP is and use this request:
+1. 状態ファイルに保存済みの `chat_id` があればそれを使う。
+2. 無ければ RPC のチャット一覧から 1 対 1 チャット（特殊チャット除く）を数え、
+   **ちょうど 1 件のときだけ**それを使い、状態ファイルへ保存する。
+3. 0 件または複数件の場合はエラーログを出して停止する（自動では選ばない）。
 
-```text
-Use this ZIP to update the GENERAL workspace currently open in VS Code.
-```
+## 送信承認モデル
 
-Claude Code updates only product files and checks `version.txt`, doctor, and
-the structural check. `PROJECTS`, `MEMORY`, local settings, source material,
-and deliverables are preserved. Run the update while your normal backup or
-cloud sync is active for additional protection.
+- **ユーザー起草案は即時送信**: Delta Chat で転送メールを引用して返信する、
+  `reply #番号 <本文>`、または `send to <addr> subject <件名> body <本文>` を送ると、
+  その返信メッセージ自体が承認とみなされ、受信同時に Gmail へ送信します
+  （受付通知を後送します。二重承認はしません）。
+- **エージェント起草の下書きは OK ゲート**: ブリッジ側（または運用者が組む自動化側）が
+  下書きを作成して提示した場合のみ、「OK」（TTL 15 分）で送信、`discard` で取り下げます。
+- 共有版として**承認モデルは実装済み**です。自動化側の下書き生成・運用は各自の環境で
+  行ってください。日上限（既定 20 通）のガードも実装済みです。
 
-## Source material
+## 既知の注意
 
-Each project keeps accepted originals in `Materials/`. HASUNOMI registers them
-in `Materials/INDEX.md` when they are received, then searches that register
-before opening source files. This keeps large PDF, Word, Excel, and image
-collections usable without rereading every file for ordinary work.
+- **accounts.lock**: Delta Chat RPC は 1 accounts ディレクトリにつき 1 プロセスしか使えません。
+  2 本目の RPC プロセス（他のブリッジやテスト用）は同名 accounts で不可です。
+- **添付は全件配送**: 添付付きメールは添付をすべて取得して Delta Chat へ配送します
+  （容量・通信量に注意。保存先は `DC_BRIDGE_STATE_DIR/attachments/<msgId>/`）。
+- **state JSON はロック付き更新**: 状態ファイルは 2 スレッドからロック付きでアトミック置換更新されます。
+  手動で編集する場合はブリッジ停止中にお願いします。
+- **固有名は置換済み**: 元は内部システムから汎用化した版で、コード内の個人名・固有名
+  （固有パス・サービス名・固定チャット ID 等）は置換・除去済みです。秘密の値（トークン・キー）は
+  コードにもREADME にも含めていません。
 
-## Improve and repair
+## ライセンス
 
-When something feels wrong, describe the problem and desired result, then ask
-Claude Code to run the Improvement Process. It reviews evidence before changing
-the working method.
-
-If repeated improvements create duplicated guidance, contradictions, retired
-routes, or growing always-loaded files, ask for the Repair Process. Repair
-reconciles ownership across the role, rules, Skills, manuals, and
-implementation. It is not another automatic task and runs only when needed.
-
-## Repository layout
-
-```text
-HASUNOMI/                         public starter workspace source
-add-ons/hasunomi-gateway/    optional public gateway source
-scripts/validate.sh              public-boundary validation
-```
-
-## Security
-
-API keys are entered only on the user's local machine. Do not paste keys into
-issues, discussions, source files, or AI conversations. See [SECURITY.md](SECURITY.md).
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+白蓮社（BYAKURENSHA）公開・再利用可。
