@@ -1,5 +1,5 @@
 8e83810946ca8ce975cde25b667f564475bb6c3d5036483ca740b1947a918a1f  ./dc-gmail-bridge.py
-dabcfc9bcd305c3b0db2d279a826516ebc684bc5b8b8ad0e7467c243ed1b3ff6  ./README.md
+93b391f2442e5bbac67bb03b71ad97db3c514f5b1191e41cdb52103f29101d02  ./README.md
 d4bd9c96a695d025d4ddd1d3caae34c5944974ca12dfa8415b4a589adce44919  ./suite/accounting/app/server.py
 60864d1f5615f236b39176bb31763041139dac1e1428f6cf90575877853ae5ee  ./suite/accounting/README.md
 b69f7fb4c467da5b648ea547cf399d8382ac92c648c34c1205dbf7a80bec5d6b  ./suite/accounting/SHA256SUMS.txt

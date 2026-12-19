@@ -88,10 +88,13 @@ Delta Chat での返信・コマンドを Gmail の送信として処理しま�
 
 ## ライセンス
 
-dc-gmail-bridge.py: 白蓮社（BYAKURENSHA）公開・再利用可（既存の条件は変更しない）。
-Workspace Suite: MIT License（`suite/LICENSE`・Copyright (c) 2026 BYAKURENSHA・自作部分）。
+`dc-gmail-bridge.py` と Workspace Suite のうち、白蓮社（BYAKURENSHA）の自作部分には [MIT License](suite/LICENSE) が適用されます。第三者のソフトウェアにはそれぞれのライセンスが適用されます。
 
-## Workspace Suite（今月の追加）
+Original work by BYAKURENSHA in `dc-gmail-bridge.py` and Workspace Suite is licensed under the [MIT License](suite/LICENSE). Third-party software retains its own licenses.
+
+Copyright (c) 2026 BYAKURENSHA
+
+## Workspace Suite
 
 白蓮社が日常業務で使うワークスペース系アプリの汎用・共有セットです。
 実データはすべて除外済みで、設定は環境変数で渡します。
@@ -101,5 +104,15 @@ Workspace Suite: MIT License（`suite/LICENSE`・Copyright (c) 2026 BYAKURENSHA�
 - `suite/accounting/` … 会計・帳簿（ダミー帳簿のみ）
 - `suite/upload/` … ファイルアップロード（保存先は各自の環境で設定）
 - `suite/gallery/` … 写真管理（プレースホルダ画像のみ）
+
+顧客管理・会計・アップロード・ギャラリーは、Workspace の子アプリです。Workspace を入口にまとめて使うことも、必要なアプリだけを単独で使うこともできます。メール連携は独立したツールです。
+
+### 導入前の調整
+
+寺院での業務をもとに作ったアプリです。顧客管理には過去帳や法要履歴など、寺院向けの項目があります。会計の配布版は汎用の複式簿記アプリです。導入前にサンプルで試し、顧客管理の項目名や分類、会計の口座・取引分類・年度開始月を、ご自身の業務に合わせて調整してください。
+
+CRM, Accounting, Upload and Gallery can be opened from Workspace or run independently without it. The email bridge is a separate tool.
+
+These apps grew out of our work at a Buddhist temple. CRM includes a register of the deceased and records of memorial services. The published Accounting app is a general-purpose double-entry ledger. Try the sample data first, then adapt CRM fields and categories, accounts, transaction categories and the fiscal year start month to your organization.
 
 詳細は `suite/README.md`。Suite のライセンスは MIT（`suite/LICENSE`）。
