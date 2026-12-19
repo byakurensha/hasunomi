@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Workspace</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6f73'/%3E%3Ctext x='16' y='22' font-family='system-ui,sans-serif' font-size='17' font-weight='700' fill='white' text-anchor='middle'%3E%E7%99%BD%3C/text%3E%3C/svg%3E">
+    <!-- : 共有トークン・共通クラス・LT ユーティリティ（tokens を先に読む） -->
+    <link rel="stylesheet" href="/shared/v1/tokens.css">
+    <link rel="stylesheet" href="/shared/v1/base.css">
+    <script src="/shared/v1/ui.js"></script>
+    <link rel="stylesheet" href="./style.css?v=20261218-8">
+    <link rel="stylesheet" href="./pdf.css?v=20261218-8">
+    <!-- editor.css: ?v= は版の一致性テストのため
+         app.js の APP_VERSION と揃える（tests/web/app-view.test.js） -->
+    <link rel="stylesheet" href="./editor.css?v=20261218-8">
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Workspace pages">
+        <div class="brand-row">
+          <div class="brand-mark">白</div>
+          <div>
+            <div class="brand-title">Workspace</div>
+            <div class="brand-subtitle">BYAKURENSHA</div>
+          </div>
+          <button class="panel-toggle sidebar-close" id="closeSidebarButton" type="button" aria-label="Close menu">←</button>
+        </div>
+        <nav class="page-tree" id="pageTree"></nav>
+        <div class="sidebar-group sidebar-tools">
+          <div class="sidebar-group-title">ツール</div>
+          <button class="sidebar-action desk-open" type="button"><span aria-hidden="true">🏠️</span>ホーム</button>
+          <button class="sidebar-action" id="dailySidebarIcon" type="button"><span>📅</span><span>デイリーノート</span></button>
+          <button class="sidebar-action" id="archiveButton" type="button"><span>🗄️</span><span>アーカイブ</span><span class="count-badge hidden" id="archiveCount"></span></button>
+          <button class="sidebar-action" id="searchButton" type="button"><span>🔍</span><span>検索（Ctrl+K）</span></button>
+        </div>
+        <div class="sidebar-group sidebar-apps" aria-label="自前のアプリ">
+          <div class="sidebar-group-title">アプリ</div>
+          <div class="sidebar-app-list">
+            <!-- : crm・upload も gallery と同じ中央 iframe（#/app/<id>）。
+                 会計も #/app/accounting の子アプリビューへ（準備中バッジ除去） -->
+            <a class="sidebar-app-card" href="#/app/crm" data-app="crm" style="--app-tint:#e8f0fe"><span class="app-icon">👥</span><span class="app-name">顧客管理</span><span class="app-arrow">⤢</span></a>
+            <a class="sidebar-app-card" href="#/app/accounting" data-app="accounting" style="--app-tint:#e6f4ea"><span class="app-icon">💴</span><span class="app-name">会計</span><span class="app-arrow">⤢</span></a>
+            <a class="sidebar-app-card" href="#/app/upload" data-app="upload" style="--app-tint:#fef7e0"><span class="app-icon">📤</span><span class="app-name">アップロード</span><span class="app-arrow">⤢</span></a>
+            <a class="sidebar-app-card" href="#/app/gallery" data-app="gallery" style="--app-tint:#f3e8fd"><span class="app-icon">🖼️</span><span class="app-name">ギャラリー</span><span class="app-arrow">⤢</span></a>
+            <a class="sidebar-app-card" href="https://drive.google.com/drive/shared-drives" target="_blank" rel="noopener noreferrer" style="--app-tint:#fce8e6"><span class="app-icon">📁</span><span class="app-name">共有ドライブ</span><span class="app-arrow">↗</span></a>
+          </div>
+        </div>
+        <!-- 版表示: サイドバー下部。値は app.js の APP_VERSION と同一。
+             モジュールの ?v= と違えば app.js が警告＋赤表示にする -->
+        <div id="wsVersion" aria-label="版"></div>
+      </aside>
+
+      <main class="workspace" id="workspace">
+        <!-- 新しい版の通知: サーバの版と読み込み中の版が違う時だけ表示。
+             未保存の変更がある時は保存してから再読み込みする（app.js の reloadForNewVersion） -->
+        <div class="version-banner hidden" id="versionBanner" role="status">
+          <span id="versionBannerText"></span>
+          <button class="primary-button" id="versionReload" type="button">再読み込み</button>
+        </div>
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="panel-toggle" id="openSidebarButton" type="button" aria-label="Open menu">☰</button>
+            <div class="breadcrumbs" id="breadcrumbs">Workspace</div>
+          </div>
+          <div class="topbar-actions">
+            <button class="desk-short" type="button" id="quickSearch">検索</button>
+            <button class="desk-short" type="button" id="quickDay">今日</button>
+            <button class="soft-button compact" id="historyButton" type="button">履歴</button>
+            <span class="status-chip" id="saveStatus">読み込み中…</span>
+          </div>
+        </header>
+
+        <!-- 子アプリビュー（: gallery/upload/crm）。iframe は keep-alive（隠すだけ）。
+             上限 3 個を超えて破棄するときは未保存警告の確認ダイアログを出す（app-view.js） -->
+        <section class="app-view hidden" id="appView" aria-label="子アプリ">
+          <div class="app-view-bar">
+            <!-- 直前に見ていた Workspace のページへ戻る -->
+            <button class="soft-button compact" id="appBackButton" type="button" title="Workspace のページへ戻る">← 戻る</button>
+            <span class="app-view-name" id="appViewName"></span>
+            <button class="soft-button compact" id="appReloadButton" type="button" title="再読込">↻ 再読込</button>
+            <a class="soft-button compact" id="appOpenTab" href="/gallery/" target="_blank" rel="noopener noreferrer" title="新しいタブで開く">↗ 新しいタブ</a>
+          </div>
+          <div class="app-view-body">
+            <div class="app-frame-host" id="appFrameHost"></div>
+            <div class="app-fallback hidden" id="appFallback" role="alert">
+              <div class="app-fallback-title">このアプリを埋め込めませんでした</div>
+              <div class="app-fallback-reason small-muted" id="appFallbackReason"></div>
+              <button class="primary-button" id="appFallbackOpen" type="button">新しいタブで開く</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Office 編集ビュー。子アプリビューと同じ中央 iframe 方式。
+             埋め込みは POST フォーム（WOPISrc + access_token）→ iframe（office-view.js）。
+             keep-alive: 隠すだけ。閉じるで左列はそのままのページへ戻る。 -->
+        <section class="app-view hidden" id="officeView" aria-label="Office 編集">
+          <div class="app-view-bar">
+            <span class="app-view-name" id="officeViewName"></span>
+            <button class="soft-button compact" id="officeCloseButton" type="button">閉じる</button>
+          </div>
+          <div class="app-view-body">
+            <div class="app-frame-host" id="officeFrameHost"></div>
+            <div class="app-fallback hidden" id="officeFallback" role="alert">
+              <div class="app-fallback-title">編集を開始できませんでした</div>
+              <div class="app-fallback-reason small-muted" id="officeFallbackReason"></div>
+              <button class="primary-button" id="officeFallbackClose" type="button">閉じる</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="page-header" id="pageHeader">
+          <button class="icon-picker-trigger" id="iconButton" type="button" aria-label="Change page icon">
+            <span id="pageIcon">📄</span>
+          </button>
+          <div>
+            <h1 id="pageTitle" spellcheck="false">Workspace</h1>
+            <div class="page-meta" id="pageMeta"></div>
+          </div>
+        </section>
+
+        <div class="emoji-popover hidden" id="emojiPopover"></div>
+
+        <section class="daily-panel hidden" id="dailyPanel" aria-label="Daily notes">
+          <div class="daily-controls">
+            <button class="soft-button compact" id="dailyPrevButton" type="button">←</button>
+            <input class="date-input" id="dailyDateInput" type="date">
+            <button class="soft-button compact" id="dailyTodayButton" type="button">今日</button>
+            <button class="soft-button compact" id="dailyNextButton" type="button">→</button>
+          </div>
+          <div class="daily-list" id="dailyList"></div>
+        </section>
+
+        <section class="archive-panel hidden" id="archivePanel" aria-label="Archive">
+          <div class="archive-title">アーカイブ</div>
+          <div class="archive-list" id="archiveList"></div>
+          <div class="archive-title">Office 文書（ゴミ箱・アーカイブから 30 日後に自動削除）</div>
+          <div class="archive-list" id="archiveOfficeList"></div>
+        </section>
+
+        <section class="history-panel hidden" id="historyPanel" aria-label="Page history">
+          <div class="history-title">ページ履歴 <button class="icon-button" id="historyCloseButton" type="button">×</button></div>
+          <div class="history-list" id="historyList"></div>
+        </section>
+
+
+        <section class="editor-toolbar hidden" id="editorToolbar">
+          <button class="soft-button" id="newPageButton" type="button">+ページ</button>
+          <button class="soft-button" id="movePageButton" type="button">移動</button>
+          <button class="soft-button danger" id="deletePageButton" type="button">アーカイブ</button>
+        </section>
+
+        <section class="move-page-panel hidden" id="movePagePanel">
+          <select class="select-input" id="movePageSelect"></select>
+          <button class="primary-button" id="confirmMovePageButton" type="button">移動</button>
+          <button class="soft-button" id="cancelMovePageButton" type="button">キャンセル</button>
+        </section>
+
+        <section class="toc-panel hidden" id="tocPanel" aria-label="目次">
+          <div class="toc-title">目次</div>
+          <div class="toc-list" id="tocList"></div>
+        </section>
+
+        <section class="editor" id="editor" aria-label="Block editor"></section>
+
+        <section class="system-notes hidden" id="systemNotes" aria-label="質問・メモ">
+          <div class="system-notes-title">質問・メモ（管理者が回答します）</div>
+          <div class="system-note-list" id="systemNoteList"></div>
+          <form class="system-note-form" id="systemNoteForm">
+            <input class="text-input" id="systemNoteInput" type="text" placeholder="質問・メモを書く…">
+            <button class="primary-button" type="submit">投稿</button>
+          </form>
+          <div class="small-muted" id="systemNoteStatus"></div>
+          <div class="small-muted" id="systemUpdated"></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="slash-menu hidden" id="slashMenu" role="menu"></div>
+
+    <!-- トースト: 長い状態・エラーの文はここに出す
+         （数秒で消える・閉じる×）。上部バーには載せない。app.js の showToast -->
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+    <dialog id="desk" aria-label="ホーム"></dialog>
+    <div class="search-panel hidden" id="searchPanel" role="dialog" aria-label="検索">
+      <div class="search-header">
+        <input class="search-input" id="searchInput" type="search" placeholder="ページ・本文を検索…（Esc で閉じる）">
+        <button class="icon-button" id="searchCloseButton" type="button" aria-label="Close search">×</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <script type="module" src="./app.js?v=20261218-8"></script>
+  </body>
+</html>

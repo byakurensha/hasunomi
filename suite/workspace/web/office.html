@@ -1,0 +1,104 @@
+<!doctype html>
+<!--
+  office.html — 新しいタブで全面編集。
+  workspace の「開いて編集」はこのページを新しいタブで開き、ここで
+  POST /api/v2/files/<id>/edit を呼び、返った editor_url へ
+  access_token を本文にした Collabora 標準の POST フォームを
+  そのタブ自体（target=_self）で送信する → Collabora がタブいっぱいに表示される。
+  lang=ja（UI 言語）・狭い幅（<768px）では ui_defaults でサイドバーを閉じる。
+  タブを閉じると WebSocket が切れ、coolwsd の終了時保存（always_save_on_exit）
+  と WOPI Unlock で保存・ロック解放される（「閉じる」と同じ経路）。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office 編集</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+  #office-status { padding: 24px; font-size: 14px; color: #3c4043; }
+  #office-status.hidden { display: none; }
+  #office-status a { color: #1a73e8; }
+</style>
+</head>
+<body>
+<div id="office-status">読み込み中…</div>
+<script type="module">
+import { buildEmbedActionUrl, buildEmbedFields, isNarrowViewport } from "./office-view.js";
+
+const status = document.getElementById("office-status");
+
+// 配備経路のプレフィックス（api.js の APP_PREFIX は index.html 用で office.html を
+// 処理できないため、ここで独立して計算する。/workspace/office.html → /workspace）。
+const PREFIX = location.pathname.replace(/\/(?:office\.html)?\/?$/, "");
+const apiFile = (fileId) => `${PREFIX}/api/v2/files/${encodeURIComponent(fileId)}`;
+
+async function getJson(url) {
+  const response = await fetch(url);
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+  return payload;
+}
+
+function backHref() {
+  return `${PREFIX}/`;
+}
+
+function fail(message) {
+  status.classList.remove("hidden");
+  status.textContent = "";
+  const p = document.createElement("div");
+  p.textContent = message;
+  const back = document.createElement("p");
+  const a = document.createElement("a");
+  a.href = backHref();
+  a.textContent = "Workspace に戻る";
+  back.appendChild(a);
+  status.append(p, back);
+}
+
+const file = new URLSearchParams(location.search).get("file");
+if (!file) {
+  fail("ファイルが指定されていません。");
+} else {
+  (async () => {
+    // 文書名を取ってタブの題名にする（失敗しても編集は試みる）
+    try {
+      const meta = await getJson(apiFile(file));
+      const name = meta?.file?.name;
+      if (name) document.title = String(name);
+      status.textContent = `「${name || file}」を開いています…`;
+    } catch {
+      // 無視（edit を試みる）
+    }
+    try {
+      const response = await fetch(apiFile(file) + "/edit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(payload?.error || `HTTP ${response.status}`);
+      const result = payload || {};
+      const action = buildEmbedActionUrl(result.editor_url, result.wopisrc, { lang: "ja" });
+      const fields = buildEmbedFields(result.wopisrc, result.access_token, { narrow: isNarrowViewport() });
+      const form = document.createElement("form");
+      form.action = action;
+      form.method = "post"; // target 既定＝このタブ自体（_self）
+      for (const [name, value] of Object.entries(fields)) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        form.appendChild(input);
+      }
+      document.body.appendChild(form);
+      form.submit();
+    } catch (error) {
+      fail(`編集を開始できませんでした: ${error?.message || error}`);
+    }
+  })();
+}
+</script>
+</body>
+</html>

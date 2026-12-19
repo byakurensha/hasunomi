@@ -1,0 +1,1 @@
+# Workspace v2 サーバ（Python 3 標準ライブラリのみ）

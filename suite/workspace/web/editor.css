@@ -1,0 +1,48 @@
+/* editor.css — エディタのキー操作・インライン書式・字下げ・見出し3 の样式
+   。
+   style.css の後に読込まれる（index.html の定義順）。
+   値の正本は共有トークン /shared/v1/tokens.css（--lt-* 系は style.css と同じ var を使う）。 */
+
+/* 字下げ（data.indent 0〜3・箇条書き/番号/チェック）。ブロック全体を右へ。 */
+.block.indent-1 { margin-left: 22px; }
+.block.indent-2 { margin-left: 44px; }
+.block.indent-3 { margin-left: 66px; }
+
+/* 見出し 3（style.css の .block-type-heading .block-input は 22px・2 クラス。
+   ここは 3 クラスで優先される）。 */
+.block-content.heading-level-3 .block-input { font-size: 17px; font-weight: 700; }
+
+/* フォーカスが外れたときの整形表示（プレビュー）。textarea と同じ見た目を保つ。 */
+.block-preview {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+  padding: 2px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: text;
+  min-height: 28px;
+}
+.block-preview strong { font-weight: 700; }
+.block-preview em { font-style: italic; }
+.block-preview code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--hover, rgba(0, 0, 0, 0.06));
+  padding: 0 4px;
+  border-radius: 4px;
+}
+.block-preview a { color: var(--accent, #2f6f73); text-decoration: underline; }
+
+/* / メニューの「該当なし」項目（選択不可）。 */
+.command-item.no-match { cursor: default; color: var(--text-muted); }
+
+/* 並べ替え: ハンドルは掴むカーソル。 */
+.block-handle { cursor: grab; }
+.block.dragging .block-handle { cursor: grabbing; }
+/* 系:  プレビュー用 iframe はドラッグの dragover/drop を奪うため pointer を通す。
+   内容は「開く」リンクで使う（ブロック内でのスクロール操作はdrag優先）。 */
+.pdf-preview,
+.office-preview-frame {
+  pointer-events: none;
+}

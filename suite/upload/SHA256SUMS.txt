@@ -1,0 +1,12 @@
+34eb966bf5f4b3005d78cec5bd3d997cf7f39107ab8dacfa5491dddeb0e31d87  ./app/config.py
+255440bd9f111fd08ec0f6a9cdb60c2f5950d4809e9f060eb911a1a4933bfee3  ./app/naming.py
+fcc9bbff6486216bbaf5a2ef15bc3919a973f4d6cbea477c0cbcc687b948ac88  ./app/ocr.py
+9c1ed50e65705c3117cafcd4f50e9133babdc2551c37e16dba8dca4d19dc2f52  ./app/storage.py
+3d1acbf3e270245fb6d7f5a205d43f622e20980327e16b89ac06dadf3662c08d  ./app/upload_server.py
+6bc6e8fe38812e5a6d2fd7f8ec673bbc6e931af232b4e37559103bf142e773bd  ./policy.json
+29c921650c3892f7bc1e51349c4c1047a4fe821300a0be5997fc4068f0af6891  ./README.md
+56fa4aaccde9f5ed9b69eec28bb3cf1f2144473704da9bf302ec40b375a83b48  ./samples/sample-document.txt
+88bcf6b6c0f2a13a1f41b93910a576dfb22cfebd2b00dbd01c5a99fdd31533e2  ./static/app.js
+2c65d153ca16532a34ea46f06e2a9eb192e9a29e56290578d0d6fae2682d43a1  ./static/index.html
+e4df221459a988336a82f49bbdd7b083811869ac4ae0b3ccf59e88ac6426abb6  ./static/style.css
+7e07eb6fd9b89c3349cccc924537683f506da4e4a01f99ef61f1a8936752fd49  ./tests/test_upload_app.py

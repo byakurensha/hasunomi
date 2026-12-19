@@ -84,8 +84,22 @@ Delta Chat での返信・コマンドを Gmail の送信として処理しま�
   手動で編集する場合はブリッジ停止中にお願いします。
 - **固有名は置換済み**: 元は内部システムから汎用化した版で、コード内の個人名・固有名
   （固有パス・サービス名・固定チャット ID 等）は置換・除去済みです。秘密の値（トークン・キー）は
-  コードにもREADME にも含めていません。
+  コードにも README にも含めていません。
 
 ## ライセンス
 
-白蓮社（BYAKURENSHA）公開・再利用可。
+dc-gmail-bridge.py: 白蓮社（BYAKURENSHA）公開・再利用可（既存の条件は変更しない）。
+Workspace Suite: MIT License（`suite/LICENSE`・Copyright (c) 2026 BYAKURENSHA・自作部分）。
+
+## Workspace Suite（今月の追加）
+
+白蓮社が日常業務で使うワークスペース系アプリの汎用・共有セットです。
+実データはすべて除外済みで、設定は環境変数で渡します。
+
+- `suite/workspace/` … ワークスペース本体（ページ編集＋アプリ入口）
+- `suite/crm/` … 顧客管理（サンプルデータのみ）
+- `suite/accounting/` … 会計・帳簿（ダミー帳簿のみ）
+- `suite/upload/` … ファイルアップロード（保存先は各自の環境で設定）
+- `suite/gallery/` … 写真管理（プレースホルダ画像のみ）
+
+詳細は `suite/README.md`。Suite のライセンスは MIT（`suite/LICENSE`）。

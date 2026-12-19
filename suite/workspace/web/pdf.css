@@ -1,0 +1,43 @@
+/*  第4巡: PDF ブロックのレイアウト修正。
+   原因: .block-content（style.css）が横並び flex のため、ヘッダー・埋め込み iframe・
+   ファイル選択・Drive 控件が横一列に並び、iframe が押しつぶされて縦長になり、
+   ファイル名が 1 文字ずつ折り返していた。Notion の PDF ブロック風に
+   「横幅いっぱい・縦積み・ファイル名 1 行省略・プレビュー高さ 600〜800px」にする。
+   ※ style.css は別担当（bottom-add）が編集中のため、このファイルに隔離して置く。 */
+
+.block-content.block-type-pdf {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+}
+
+/* 子要素（ヘッダー・iframe・保管表示・Drive 控件・ファイル選択）は全幅 */
+.block-type-pdf > * { width: 100%; box-sizing: border-box; }
+
+/* ヘッダー: アイコン・ファイル名（1 行省略）・開く・ダウンロード */
+.pdf-header { flex-wrap: nowrap; min-width: 0; }
+.pdf-name {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pdf-icon { flex: 0 0 auto; }
+.pdf-header .open-link, .pdf-header .pdf-download {
+  flex: 0 0 auto; white-space: nowrap; text-decoration: none;
+}
+.pdf-header .pdf-download { color: var(--text-muted); }
+.pdf-header .pdf-download:hover { color: var(--accent); }
+
+/* 埋め込みプレビュー: 幅いいっぱい・高さ 720px（600〜800 の範囲） */
+.pdf-preview {
+  width: 100%; height: 720px;
+  border: 1px solid var(--border-soft); border-radius: var(--radius);
+  background: #fff;
+}
+
+/* 保管表示・Drive 控件・ファイル選択はヘッダーとpreviewの間に詰めない */
+.block-type-pdf .drive-saved { font-size: 12px; }
+.block-type-pdf .file-picker { margin-top: var(--space-1); }
+
+@media (max-width: 768px) {
+  .pdf-preview { height: 320px; }
+}

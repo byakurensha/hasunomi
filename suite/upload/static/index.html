@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>資料のアップロード</title>
+<link rel="stylesheet" href="./style.css?v=1.0.0">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark">U</span>
+    <span class="brand-text">
+      <strong>資料のアップロード</strong>
+      <small>Upload App</small>
+    </span>
+  </div>
+</header>
+
+<main class="sheet">
+  <p class="lead">
+    資料を保存先へ保存します。ファイルを選ぶと、中身を読み取って
+    <strong>日付と名前</strong>を自動で考えます。確認して保存してください。
+  </p>
+
+  <section class="card" id="step1">
+    <h2><span class="step-no">1</span>保存先を選ぶ</h2>
+    <label class="field">
+      <span class="field-label">保存先</span>
+      <select id="destinationSelect" class="control">
+        <option value="">読み込み中…</option>
+      </select>
+    </label>
+    <p class="hint" id="destinationHint">保存先を選んでください。</p>
+  </section>
+
+  <section class="card" id="step2">
+    <h2><span class="step-no">2</span>ファイルを選ぶ</h2>
+    <div class="pick-row">
+      <button type="button" class="control big" id="cameraButton">写真を撮る</button>
+      <button type="button" class="control big" id="fileButton">ファイルを選ぶ</button>
+    </div>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+    <input type="file" id="fileInput" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv" hidden>
+    <div class="picked" id="picked" hidden>
+      <img id="preview" alt="選んだファイルの下見" hidden>
+      <div class="picked-info">
+        <p class="picked-name" id="pickedName"></p>
+        <p class="muted" id="pickedMeta"></p>
+      </div>
+      <button type="button" class="control small" id="clearButton">選び直す</button>
+    </div>
+    <p class="hint">スマートフォンでは「写真を撮る」でその場で撮影できます。</p>
+  </section>
+
+  <section class="card locked" id="step3">
+    <h2><span class="step-no">3</span>名前を確認して保存する</h2>
+    <div class="name-parts">
+      <label class="field">
+        <span class="field-label">日付 <span class="tag auto">自動</span></span>
+        <input type="text" id="dateInput" class="control" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="10" placeholder="260914">
+      </label>
+      <label class="field">
+        <span class="field-label">団体名 <span class="tag optional">任意</span></span>
+        <input type="text" id="groupInput" class="control" list="groupOptions" autocomplete="off" spellcheck="false" maxlength="30" placeholder="例: 支部（空でも保存できます）">
+        <datalist id="groupOptions"></datalist>
+      </label>
+      <label class="field">
+        <span class="field-label">内容名 <span class="tag auto">読み取った内容から</span></span>
+        <input type="text" id="contentInput" class="control" autocomplete="off" spellcheck="false" maxlength="40" placeholder="例: 議事録">
+      </label>
+    </div>
+
+    <div class="preview">
+      <span class="preview-label">保存される名前</span>
+      <strong id="namePreview">—</strong>
+    </div>
+    <p class="rule">決まり: <code>日付（YYMMDD）＋団体名_内容名.拡張子</code>。<strong>1969 年より前の古い日付は 8 桁（例: 19220402）</strong>で保存します。団体名は分からなければ空のままで大丈夫です（<code>日付＋内容名</code> で保存します）。</p>
+
+    <div class="reasons" id="reasons" hidden>
+      <div class="reason"><span class="reason-key">日付</span><span id="reasonDate"></span></div>
+      <div class="reason"><span class="reason-key">団体名</span><span id="reasonGroup"></span></div>
+      <div class="reason"><span class="reason-key">内容名</span><span id="reasonContent"></span></div>
+      <div class="reason"><span class="reason-key">読み取り</span><span id="reasonRead"></span></div>
+    </div>
+
+    <details class="excerpt" id="excerptBox" hidden>
+      <summary>読み取った文字を見る</summary>
+      <pre id="excerpt"></pre>
+    </details>
+
+    <div class="actions">
+      <button type="button" class="control big primary" id="saveButton" disabled>この名前で保存する</button>
+    </div>
+    <p class="hint" id="saveHint">まずファイルを選んでください。</p>
+  </section>
+
+  <section class="card result" id="result" hidden>
+    <h2>保存結果</h2>
+    <p class="result-name" id="resultName"></p>
+    <p class="muted" id="resultMeta"></p>
+    <div class="actions">
+      <a class="control big primary" id="resultLink" href="#" target="_blank" rel="noopener" hidden>保存先で開く</a>
+      <button type="button" class="control big" id="againButton">続けて保存する</button>
+    </div>
+  </section>
+
+  <details class="help">
+    <summary>使い方（はじめての方へ）</summary>
+    <ol>
+      <li><strong>保存先を選ぶ</strong> — 保存したい保存先を選びます。</li>
+      <li><strong>ファイルを選ぶ</strong> — スマートフォンなら「写真を撮る」でその場で撮影できます。
+        パソコンなら「ファイルを選ぶ」から PDF や Word・Excel を選びます。</li>
+      <li><strong>名前を確認する</strong> — 中身を読み取って、日付と名前を自動で入れます。
+        違っていたら、その場で直せます。日付は先頭の 6 桁（例: 260914）です。</li>
+      <li><strong>「この名前で保存する」</strong>を押すと、保存先へ保存されます。</li>
+    </ol>
+    <p class="help-note">
+      ・「同じ名前のファイルが保存先にあります」と出たら、名前を少し変えて、もう一度保存してください
+      （読み取った内容はそのまま残っています）。<br>
+      ・保存中は経過した秒数が出ます。保存先が混雑していると時間がかかることがありますが、
+      <strong>そのままお待ちください</strong>（画面を閉じても保存は続きます）。
+    </p>
+  </details>
+
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</main>
+
+<footer class="footer">
+  <p>画像と PDF は、検索できる PDF にして保存する設定のときにのみ変換します（既定では原本のまま保存）。</p>
+  <p class="muted" id="healthLine">状態を確認しています…</p>
+  <div id="appVersion" aria-label="版"></div>
+</footer>
+
+<script src="./app.js?v=1.0.0"></script>
+</body>
+</html>

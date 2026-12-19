@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>寺院顧客管理 v1</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="app.css?v=20261218-1">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand-block">
+        <strong>寺院顧客管理</strong>
+        <span>ODSデータベース保存 v1</span>
+      </div>
+      <nav class="nav" aria-label="主要画面">
+        <button class="nav-button active" data-view="representatives">代表者検索</button>
+        <button class="nav-button" data-view="representative-add">代表者追加</button>
+        <button class="nav-button" data-view="past-search">過去帳検索</button>
+        <button class="nav-button" data-view="memorial-search">法事予定検索</button>
+        <button class="nav-button" data-view="annual-search">各種申込検索</button>
+        <button class="nav-button" data-view="fields">項目定義</button>
+        <button class="nav-button" data-view="detail">代表者詳細</button>
+        <button class="nav-button" data-view="admin">読込検査</button>
+        <button class="nav-button" data-view="notes">未保存変更</button>
+      </nav>
+      <div class="source-box">
+        <span>作業の流れ</span>
+        <strong id="sourceSummary">読み込み中</strong>
+      </div>
+      <!-- 版表示: 値は Static/version.js の APP_VERSION と同一。
+           モジュールの ?v= と違えば app.js が警告＋赤表示にする -->
+      <div class="sidebar-version" id="appVersion" aria-label="版"></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-heading">
+          <h1>寺院顧客管理 v1</h1>
+          <p>この画面を入力口として使い、保存した内容をODSデータベースへ記録します。</p>
+        </div>
+        <div class="top-actions">
+          <span class="save-status" id="saveStatus">変更なし</span>
+          <button class="button primary" id="saveAllChanges" disabled>保存</button>
+          <button class="button" id="exportNotesButton">保存候補データを書き出し</button>
+          <label class="button file-button">
+            保存候補データを読み込み
+            <input id="importNotesInput" type="file" accept="application/json">
+          </label>
+        </div>
+      </header>
+      <div class="save-error-banner" id="saveErrorBanner" hidden></div>
+
+      <section class="view" id="view-admin">
+        <div class="section-head">
+          <div>
+            <h2>読込検査</h2>
+            <p>アプリがODSデータベースを正しく読めているかを確認する管理用画面です。通常の入力作業では使いません。</p>
+          </div>
+          <span class="pill ok" id="overallStatus">検査中</span>
+        </div>
+
+        <div class="metric-grid" id="metricGrid"></div>
+
+        <div class="grid two">
+          <section class="panel">
+            <div class="panel-head">
+              <h3>件数照合</h3>
+              <span class="small">ODS report vs app data</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>対象</th><th>Planner</th><th>アプリ</th><th>結果</th></tr>
+                </thead>
+                <tbody id="integrityRows"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>紐付け検査</h3>
+              <span class="small">代表ID / 過去帳ID</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>対象</th><th>検査</th><th>不一致</th><th>結果</th></tr>
+                </thead>
+                <tbody id="relationshipRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <h3>元シート読み込み状況</h3>
+            <span class="small">ヘッダーとデータ行を保持</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>シート</th><th>行数</th><th>列数</th><th>非空セル</th><th>操作</th></tr>
+              </thead>
+              <tbody id="sheetMetaRows"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h3 id="sheetTitle">元シート確認</h3>
+              <span class="small">必要な時だけ見る元データ確認用</span>
+            </div>
+            <div class="top-actions">
+              <button class="button" id="prevPage">前ページ</button>
+              <span class="small" id="pageInfo">1 / 1</span>
+              <button class="button" id="nextPage">次ページ</button>
+            </div>
+          </div>
+          <div class="toolbar inline-toolbar">
+            <select id="sheetSelector" class="input compact"></select>
+            <input id="sheetSearch" class="input search" placeholder="このシート内を検索">
+            <select id="sheetPageSize" class="input compact">
+              <option value="25">25行</option>
+              <option value="50" selected>50行</option>
+              <option value="100">100行</option>
+              <option value="9999">全件</option>
+            </select>
+            <span class="pill" id="sheetRowCount">0件</span>
+          </div>
+          <div class="table-wrap tall" id="sheetTableArea"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>最近の変更（監査）</h3>
+              <span class="small">誰が・いつ・どの項目を変えたか（読取専用・変更はできません）</span>
+            </div>
+            <span class="pill" id="auditCount">0件</span>
+          </div>
+          <div class="toolbar inline-toolbar">
+            <input id="auditSearch" class="input search" placeholder="利用者・項目で絞り込み">
+          </div>
+          <div class="table-wrap tall">
+            <table>
+              <thead>
+                <tr><th>日時</th><th>利用者</th><th>対象</th><th>変更</th></tr>
+              </thead>
+              <tbody id="auditRows"></tbody>
+            </table>
+          </div>
+          <p class="small">保存のたびに記録されます（Run/audit.jsonl・5MB で 1 世代退避）。</p>
+        </section>
+      </section>
+
+      <section class="view active" id="view-representatives">
+        <div class="section-head">
+          <div>
+            <h2>代表者検索</h2>
+            <p>代表マスターを入口に、現在帳・過去帳・法事履歴・各種申込を確認します。備考は各人の行に集約します。</p>
+          </div>
+          <span class="pill" id="representativeCount">0件</span>
+        </div>
+
+        <div class="toolbar">
+          <input id="representativeSearch" class="input search" placeholder="代表者名、ふりがな、郵便番号、住所、電話、故人名、戒名、命日、備考で検索">
+          <select id="representativeFilter" class="input compact">
+            <option value="all">全件</option>
+            <option value="hasPast">過去帳あり</option>
+            <option value="hasAnnual">各種申込あり</option>
+          </select>
+          <button class="button primary" id="openRepresentativeAdd">新しい代表者を追加</button>
+        </div>
+
+        <section class="panel">
+          <div class="table-wrap">
+            <table class="list-table">
+              <thead>
+                <tr>
+                  <th>代表者名</th>
+                  <th>郵便番号</th>
+                  <th class="addr-col">住所</th>
+                  <th>電話</th>
+                  <th>現在帳</th>
+                  <th>過去帳</th>
+                  <th>法事済</th>
+                  <th>年次</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="representativeRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-representative-add">
+        <div class="section-head">
+          <div>
+            <h2>代表者追加</h2>
+            <p>新しい代表者を入力し、保存ボタンでODSデータベースへ追加します。</p>
+          </div>
+        </div>
+
+        <section class="add-record-panel">
+          <div class="add-record-head">
+            <div>
+              <h3>代表マスターを追加</h3>
+              <p>代表者名は必須です。代表IDは保存時に自動で採番します。</p>
+            </div>
+          </div>
+          <div class="add-record-grid" id="representativeAddFields"></div>
+          <div class="add-record-actions">
+            <button class="button primary" id="saveRepresentativeAdd">この代表者を未保存変更に追加</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-past-search">
+        <div class="section-head">
+          <div>
+            <h2>過去帳検索</h2>
+            <p>亡くなった方を1人ずつ、俗名・戒名・命日・備考・代表者情報から探します。</p>
+          </div>
+          <span class="pill" id="pastSearchCount">0件</span>
+        </div>
+        <div class="toolbar">
+          <input id="pastSearchInput" class="input search" placeholder="俗名、ふりがな、戒名、命日、行年、関係、納骨区分、備考、代表者名、住所、電話で検索">
+        </div>
+        <section class="panel">
+          <div class="table-wrap">
+            <table class="list-table">
+              <thead>
+                <tr>
+                  <th>故人名</th>
+                  <th>戒名</th>
+                  <th>命日</th>
+                  <th>行年</th>
+                  <th>代表者名</th>
+                  <th>郵便番号</th>
+                  <th class="addr-col">住所</th>
+                  <th>電話</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="pastSearchRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-memorial-search">
+        <div class="section-head">
+          <div>
+            <h2>法事予定検索</h2>
+            <p>法事を忘れている家への連絡用リストです。日付順・月ごとに表示し、実施済みの回忌は既定で隠します（表示のみで、台帳には書き込みません）。</p>
+          </div>
+          <span class="pill" id="memorialSearchCount">0件</span>
+        </div>
+        <section class="panel search-panel">
+          <div class="search-controls">
+            <label>期間
+              <select id="memorialPeriodFilter" class="input">
+                <option value="default" selected>過去 1 年＋今年末まで</option>
+                <option value="thisMonth">今月</option>
+                <option value="next3Months">3 か月先まで</option>
+                <option value="nextYearEnd">来年末まで</option>
+              </select>
+            </label>
+            <label>フリーワード
+              <input type="search" id="memorialFreeSearch" class="input" placeholder="故人名、戒名、住所、代表者名、電話など">
+            </label>
+            <label class="check-label"><input type="checkbox" id="memorialShowCompleted"> 実施済みも表示</label>
+          </div>
+          <p class="small" id="memorialSummary"></p>
+          <p class="small" id="memorialUnknownDeath" hidden></p>
+        </section>
+        <section class="panel">
+          <div class="table-wrap">
+            <table class="list-table due-list">
+              <thead>
+                <tr>
+                  <th>日付</th>
+                  <th>故人・回忌</th>
+                  <th>代表者</th>
+                  <th>郵便番号</th>
+                  <th>住所</th>
+                  <th>電話</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="memorialSearchRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-annual-search">
+        <div class="section-head">
+          <div>
+            <h2>各種申込検索</h2>
+            <p>寺報送付・年間祈願・年間回向・塔婆の申込状況を、代表者単位で絞り込みます。</p>
+          </div>
+          <span class="pill" id="annualSearchCount">0件</span>
+        </div>
+        <section class="panel search-panel">
+          <div class="condition-grid" id="annualSearchFilters"></div>
+        </section>
+        <section class="panel mailing-panel">
+          <div class="mailing-head">
+            <div>
+              <h3>ラベル屋さん用 送付リスト</h3>
+              <p>検索結果を一時リストに追加し、最後に代表者の重複を除いてCSVを出力します。</p>
+            </div>
+            <span class="pill info" id="mailingListCount">0件</span>
+          </div>
+          <div class="mailing-actions">
+            <button class="button primary" id="addAnnualResultsToMailingList">この検索結果を送付リストに追加</button>
+            <button class="button" id="toggleMailingList">送付リストを確認</button>
+            <button class="button" id="downloadMailingCsv">重複を除いてCSVダウンロード</button>
+            <button class="button danger" id="clearMailingList">送付リストをクリア</button>
+          </div>
+          <div class="mailing-preview" id="mailingListPreview" hidden></div>
+        </section>
+        <section class="panel">
+          <div class="table-wrap">
+            <table class="list-table">
+              <thead>
+                <tr>
+                  <th>代表者名</th>
+                  <th>郵便番号</th>
+                  <th class="addr-col">住所</th>
+                  <th>電話</th>
+                  <th>各種申込状況</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="annualSearchRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-fields">
+        <div class="section-head">
+          <div>
+            <h2>項目定義</h2>
+            <p>代表マスター・現在帳・過去帳などの横枠を、個別の人ではなく全体共通の項目として管理します。</p>
+          </div>
+          <span class="pill info" id="fieldDefinitionCount">0項目</span>
+        </div>
+
+        <div class="toolbar">
+          <select id="fieldSheetSelector" class="input compact"></select>
+          <span class="small">ここで表示と修正入力の可否を変えると、そのシート全体に反映されます。</span>
+        </div>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h3 id="fieldDefinitionTitle">代表マスター</h3>
+              <span class="small">ODSの見出しを初期値にした項目マスター</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="field-definition-table">
+              <thead>
+                <tr>
+                  <th>順番</th>
+                  <th>項目名</th>
+                  <th>表示</th>
+                  <th>修正入力</th>
+                  <th>必須</th>
+                  <th>入力形式</th>
+                  <th>説明</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="fieldDefinitionRows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>項目を追加</h3>
+              <span class="small">追加した項目は全員分に空欄として出ます。正式保存時に列追加候補として扱います。</span>
+            </div>
+          </div>
+          <div class="field-add-form">
+            <label>項目名
+              <input id="newFieldName" class="input" placeholder="例: 生年月日確認日">
+            </label>
+            <label>入力形式
+              <select id="newFieldType" class="input">
+                <option value="text">テキスト</option>
+                <option value="date">日付</option>
+                <option value="phone">電話</option>
+                <option value="address">住所</option>
+                <option value="select">選択</option>
+              </select>
+            </label>
+            <label class="full">説明
+              <input id="newFieldDescription" class="input" placeholder="入力時の判断基準や注意点">
+            </label>
+            <button class="button primary" id="addFieldDefinition">項目を追加</button>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="view-detail">
+        <div class="section-head">
+          <div>
+            <h2 id="detailTitle">代表者詳細</h2>
+            <p id="detailSubtitle">代表者を選ぶと、紐付く明細がすべて表示されます。</p>
+          </div>
+          <div class="top-actions">
+            <button class="button" id="previousRepresentative">前へ</button>
+            <button class="button" id="nextRepresentative">次へ</button>
+            <button class="button danger" id="deleteRepresentativeButton">この代表者を削除</button>
+          </div>
+        </div>
+
+        <div class="detail-layout single">
+          <section class="panel">
+            <div class="panel-head">
+              <h3>代表マスター</h3>
+            </div>
+            <div id="masterFields"></div>
+          </section>
+        </div>
+
+        <div class="tabs" role="tablist" aria-label="詳細タブ">
+          <button class="tab active" data-detail-tab="current">現在帳</button>
+          <button class="tab" data-detail-tab="past">過去帳</button>
+          <button class="tab" data-detail-tab="memorial">法事履歴</button>
+          <button class="tab" data-detail-tab="annual">各種申込</button>
+        </div>
+        <section class="panel tab-panel">
+          <div id="detailTableArea"></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-notes">
+        <div class="section-head">
+          <div>
+            <h2>未保存変更</h2>
+            <p>保存ボタンを押すと、ここにある変更をまとめてODSデータベースへ保存します。</p>
+          </div>
+          <span class="pill" id="noteCount">0件</span>
+        </div>
+        <section class="panel">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>対象</th><th>状態</th><th>メモ</th><th>更新日時</th><th>操作</th></tr>
+              </thead>
+              <tbody id="noteRows"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app-config.js?v=20261218-1"></script>
+  <script src="/app-data.js?v=20261218-1"></script>
+  <script type="module" src="Static/app.js?v=20261218-1"></script>
+</body>
+</html>

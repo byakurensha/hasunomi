@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounting (generic)</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>会計アプリ（汎用版）</h1>
+  <div id="health" class="muted"></div>
+</header>
+<main>
+  <nav id="tabs">
+    <button data-tab="transactions" class="active">取引</button>
+    <button data-tab="receipts">証憑</button>
+    <button data-tab="cash">現金実査</button>
+    <button data-tab="closing">年度締め</button>
+    <button data-tab="audit">監査</button>
+    <button data-tab="integrity">整合性</button>
+  </nav>
+
+  <section id="tab-transactions" class="tab">
+    <form id="tx-form">
+      <input name="transacted_on" type="date" required>
+      <select name="direction" required>
+        <option value="expense">支出</option>
+        <option value="income">収入</option>
+      </select>
+      <input name="amount" type="number" min="0" step="1" placeholder="金額" required>
+      <select name="account_id" id="tx-account" required></select>
+      <select name="category_id" id="tx-category"></select>
+      <input name="description" placeholder="摘要">
+      <button type="submit">追加</button>
+    </form>
+    <p><a href="/api/export.csv">CSV 出力</a></p>
+    <table id="tx-table">
+      <thead><tr><th>日付</th><th>方向</th><th>金額</th><th>口座</th><th>分類</th><th>摘要</th><th></th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-receipts" class="tab" hidden>
+    <form id="receipt-form">
+      <input name="file" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+      <input name="document_date" type="date">
+      <select name="payment_method">
+        <option value="unknown">未仕分け</option>
+        <option value="cash">現金</option>
+        <option value="card">カード</option>
+      </select>
+      <input name="memo" placeholder="メモ">
+      <button type="submit">アップロード</button>
+    </form>
+    <p class="muted">OCR は含まれません（外部連携は既定で無効）。現金証憑のみ取引登録できます。</p>
+    <table id="receipt-table">
+      <thead><tr><th>ID</th><th>ファイル</th><th>支払手段</th><th>書類日</th><th>登録済取引</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-cash" class="tab" hidden>
+    <form id="cash-form">
+      <input name="fiscal_year" type="number" placeholder="年度" required>
+      <input name="counted_on" type="date" required>
+      <input name="count_amount" type="number" min="0" step="1" placeholder="実査額" required>
+      <input name="memo" placeholder="メモ">
+      <button type="submit">記録</button>
+    </form>
+    <table id="cash-table">
+      <thead><tr><th>年度</th><th>実査日</th><th>実査額</th><th>メモ</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h2>期首残高</h2>
+    <form id="opening-form">
+      <select name="account_id" id="opening-account" required></select>
+      <input name="fiscal_year" type="number" placeholder="年度" required>
+      <input name="amount" type="number" step="1" placeholder="金額" required>
+      <button type="submit">保存</button>
+    </form>
+    <table id="opening-table">
+      <thead><tr><th>口座</th><th>年度</th><th>金額</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-closing" class="tab" hidden>
+    <form id="closing-form">
+      <input name="fiscal_year" type="number" placeholder="年度" required>
+      <button type="submit">締める</button>
+    </form>
+    <form id="reopen-form">
+      <input name="fiscal_year" type="number" placeholder="年度" required>
+      <input name="reason" placeholder="再開理由" required>
+      <button type="submit">締めを再開</button>
+    </form>
+    <table id="closing-table">
+      <thead><tr><th>年度</th><th>状態</th><th>生成日時</th><th>理由</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-audit" class="tab" hidden>
+    <table id="audit-table">
+      <thead><tr><th>日時</th><th>種別</th><th>対象</th><th>内容</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="tab-integrity" class="tab" hidden>
+    <div id="integrity-result"></div>
+    <button id="integrity-run">検査を実行</button>
+  </section>
+</main>
+<div id="msg" class="msg" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

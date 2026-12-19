@@ -1,0 +1,24 @@
+:root {
+  --bg: #f7f6f2; --fg: #2b2b2b; --accent: #4a6b5a; --line: #ddd;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
+       background: var(--bg); color: var(--fg); }
+header { padding: 16px 24px; background: #fff; border-bottom: 1px solid var(--line); }
+header h1 { margin: 0; font-size: 20px; }
+.muted { color: #777; font-size: 13px; }
+main { max-width: 960px; margin: 0 auto; padding: 16px 24px 48px; }
+nav#tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+nav#tabs button { padding: 8px 14px; border: 1px solid var(--line); background: #fff;
+                  border-radius: 6px; cursor: pointer; }
+nav#tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+form { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; align-items: center; }
+input, select, button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px;
+                        font: inherit; }
+button { background: var(--accent); color: #fff; border-color: var(--accent); cursor: pointer; }
+table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 8px; }
+th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; font-size: 14px; }
+th { background: #efeee9; }
+.msg { position: fixed; bottom: 16px; right: 16px; background: #333; color: #fff;
+       padding: 10px 16px; border-radius: 8px; max-width: 420px; }
+.msg.error { background: #a33; }

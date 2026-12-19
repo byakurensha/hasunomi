@@ -1,0 +1,1538 @@
+:root {
+  /* 共通の色・フォント・角丸は CSS 変数（フォールバック付き）。アプリ固有の緑系・amber・blue・red。 */
+  --bg: var(--lt-page-bg, #f4f5f1);
+  --surface: var(--lt-surface, #ffffff);
+  --surface-2: #eef1ec;
+  --line: var(--lt-border, #d7ddd4);
+  --text: var(--lt-text, #26302d);
+  --muted: var(--lt-text-muted, #68736d);
+  --green: #3f6b55;
+  --green-soft: #e5eee8;
+  --amber: #7a520d;
+  --amber-soft: #fff3d8;
+  --blue: #3d627a;
+  --blue-soft: #e6eef3;
+  --red: #8b4b42;
+  --red-soft: #f5e6e3;
+  --shadow: var(--lt-shadow-lg, 0 12px 30px rgba(38, 48, 45, .08));
+  --radius: var(--lt-radius, 8px);
+  font-family: var(--lt-font, "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+.sidebar {
+  background: #27312d;
+  color: #f7faf6;
+  padding: 22px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.brand-block {
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, .16);
+  display: grid;
+  gap: 4px;
+}
+
+.brand-block strong {
+  font-size: 18px;
+}
+
+.brand-block span,
+.source-box span {
+  color: #bec9c2;
+  font-size: 12px;
+}
+
+.nav {
+  display: grid;
+  gap: 6px;
+}
+
+.nav-button {
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  border-radius: 7px;
+  padding: 9px 11px;
+  background: transparent;
+  color: #e8eee9;
+  text-align: left;
+}
+
+.nav-button.active,
+.nav-button:hover {
+  background: rgba(255, 255, 255, .12);
+}
+
+.source-box {
+  margin-top: auto;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.source-box strong {
+  overflow-wrap: anywhere;
+}
+
+.main {
+  min-width: 0;
+  padding: 22px;
+  display: grid;
+  gap: 18px;
+}
+
+.topbar,
+.section-head,
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  /* 2026-12-14 レイアウト改修: パネルをクエリコンテナにして、一覧表を
+     コンテナ幅（iframe・狭画面）に応じて表形式／2段カードへ切り替える */
+  container-type: inline-size;
+}
+
+.topbar,
+.section-head,
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.topbar {
+  padding: 14px 16px;
+}
+
+.topbar h1,
+.section-head h2,
+.panel h3 {
+  margin: 0;
+}
+
+.topbar h1 {
+  font-size: 20px;
+}
+
+.topbar p,
+.section-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.section-head {
+  padding: 16px 18px;
+}
+
+.view {
+  display: none;
+  gap: 16px;
+  min-width: 0;
+}
+
+.view.active {
+  display: grid;
+}
+
+.top-actions,
+.toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.save-status {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.save-status.pending {
+  background: var(--amber-soft);
+  color: var(--amber);
+  border-color: #e3c98f;
+}
+
+.save-status.saving {
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-color: #acc7d8;
+}
+
+.save-status.saved {
+  background: var(--green-soft);
+  color: var(--green);
+  border-color: #b9d0c1;
+}
+
+.save-status.error {
+  background: var(--red-soft);
+  color: var(--red);
+  border-color: #dfb7b0;
+}
+
+.save-error-banner {
+  border: 1px solid #dfb7b0;
+  background: var(--red-soft);
+  color: var(--red);
+  border-radius: 7px;
+  padding: 10px 12px;
+  font-weight: 700;
+}
+
+.save-error-banner[hidden] {
+  display: none;
+}
+
+.toolbar {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+}
+
+.inline-toolbar {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: #fbfcfa;
+}
+
+.search-panel {
+  padding: 12px;
+}
+
+.panel.mailing-panel {
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+.mailing-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 0;
+}
+
+.mailing-head > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mailing-head h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.mailing-head p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mailing-head .pill {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.mailing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 0;
+}
+
+.mailing-preview {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.mailing-preview-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.mailing-preview-row {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfa;
+}
+
+.search-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.search-controls label,
+.condition-grid label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.condition-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.button,
+.input {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fbfcfa;
+  color: var(--text);
+}
+
+.button {
+  min-height: 36px;
+  padding: 7px 11px;
+  white-space: nowrap;
+}
+
+.button.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+
+.button.danger {
+  background: var(--red-soft);
+  border-color: #dbb8b2;
+  color: var(--red);
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.file-button input {
+  display: none;
+}
+
+.input {
+  min-height: 38px;
+  padding: 8px 10px;
+}
+
+.input.search {
+  flex: 1 1 360px;
+}
+
+.input.compact {
+  width: 180px;
+}
+
+textarea.input {
+  width: 100%;
+  resize: vertical;
+}
+
+.multiline-input {
+  min-height: 96px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.metric {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 12px;
+  min-height: 82px;
+  box-shadow: var(--shadow);
+}
+
+.metric span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.metric strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 22px;
+}
+
+.grid.two,
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, .45fr);
+  gap: 16px;
+}
+
+.detail-layout.single {
+  grid-template-columns: 1fr;
+}
+
+.panel {
+  overflow: hidden;
+  min-width: 0;
+}
+
+.panel-head {
+  min-height: 48px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.table-wrap {
+  overflow: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.table-wrap.tall {
+  max-height: 68vh;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  /* 2026-12-14: 横スクロールを基本なしにするため最小幅をやめる（狭いコンテナは
+     @container の 2 段カード行へ切り替える） */
+  min-width: 0;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 11px;
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+th {
+  background: #f7f8f5;
+  color: var(--muted);
+  font-size: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+td.wrap,
+.wrap {
+  white-space: normal;
+  /* 2026-12-14: anywhere は日本語住所を 1 文字ずつ縦に潰す。単語・区切りで
+     自然に折る（overflow-wrap: break-word は「はみ出す語だけ」で折る） */
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-break: strict;
+}
+
+/* 住所列は最低幅を確保して 1 文字縦を防ぐ（表形式のときだけ効く） */
+th.addr-col,
+td.addr-cell {
+  min-width: 14em;
+}
+
+/* 2026-12-14 法事連絡リスト: 固定幅 table-layout は廃止（2 段カード行の汎用
+   @container ルール＋住所列の最小幅で足りる）。折り返しは単語単位で自然に。 */
+#view-memorial-search table {
+  min-width: 0;
+}
+
+#view-memorial-search th,
+#view-memorial-search td {
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-break: strict;
+}
+
+/* 月ごとの見出し行（「2026年12月」） */
+tr.month-row td {
+  background: #f7f8f5;
+  color: var(--muted);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.due-list td.due-date-cell {
+  white-space: nowrap;
+}
+
+.due-date,
+.due-kaiki {
+  font-weight: 700;
+}
+
+/* 超過の行は日付を赤く（超過ラベルとあわせて視認する） */
+.due-row-overdue .due-date {
+  color: var(--red);
+}
+
+/* 超過 / まもなく / 実施済み ラベル */
+.due-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #ecefec;
+  color: #59645f;
+}
+
+.due-badge.overdue {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.due-badge.soon {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.due-badge.done {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.search-controls .check-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.person-line {
+  display: grid;
+  grid-template-columns: 3.5em minmax(0, 1fr);
+  gap: 4px;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.table-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.table-value {
+  font-weight: 700;
+}
+
+.table-sub,
+.muted-lines {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.table-sub {
+  grid-column: 2;
+}
+
+.table-line {
+  margin-bottom: 4px;
+}
+
+.table-line.strong {
+  font-weight: 700;
+}
+
+.date-cell,
+.action-cell {
+  white-space: nowrap;
+}
+
+#view-memorial-search .row-actions {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+#view-memorial-search .row-actions .mini-button {
+  width: 100%;
+}
+
+/* 2026-12-14 レイアウト改修: 狭いコンテナ（iframe・スマホ・700〜1000px）では
+   列が多い一覧表を 1 件 = 2 段のカード行にする。
+   1 段目＝主情報（故人名・戒名・命日・行年・詳細ボタン）
+   2 段目＝副情報（代表者名・郵便番号・住所・電話。data-label 付きで自然折り返し）
+   広いコンテナ（約 1000px 以上）は従来どおりの表形式＋住所列の最小幅。 */
+@container (max-width: 999px) {
+  /* 一覧表（list-table）: 2 段カード行 */
+  .table-wrap table.list-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .table-wrap table.list-table thead {
+    display: none;
+  }
+
+  .table-wrap table.list-table tbody {
+    display: block;
+  }
+
+  .table-wrap table.list-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table-wrap table.list-table td {
+    border-bottom: 0;
+    padding: 0;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-break: strict;
+  }
+
+  .table-wrap table.list-table td.cell-p {
+    grid-row: 1;
+  }
+
+  .table-wrap table.list-table td.cell-p.p-name {
+    font-weight: 700;
+  }
+
+  .table-wrap table.list-table td.cell-a {
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .table-wrap table.list-table td.cell-s {
+    grid-row: 2;
+  }
+
+  .table-wrap table.list-table td.cell-s::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+
+  /* 空の副情報（電話が空など）は行を取らない */
+  .table-wrap table.list-table td.cell-s:empty {
+    display: none;
+  }
+
+  /* 法事連絡リストの月見出し行（カードモードでも見出しとして残す） */
+  .table-wrap table.list-table tr.month-row {
+    display: block;
+    padding: 6px 0;
+  }
+
+  /* シート確認表（sheet-table）: 1 件を縦積みのカード行（ヘッダーラベル付き） */
+  .table-wrap table.sheet-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .table-wrap table.sheet-table thead {
+    display: none;
+  }
+
+  .table-wrap table.sheet-table tbody {
+    display: block;
+  }
+
+  .table-wrap table.sheet-table tr {
+    display: block;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table-wrap table.sheet-table td {
+    display: block;
+    border-bottom: 0;
+    padding: 1px 0;
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: normal;
+    line-break: strict;
+  }
+
+  .table-wrap table.sheet-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+
+  .table-wrap table.sheet-table td:empty {
+    display: none;
+  }
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  padding: 4px 9px;
+  background: #ecefec;
+  color: #59645f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pill.ok {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.pill.warn {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.pill.bad {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.pill.info {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+
+.master-field-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  min-height: 64px;
+  background: #fbfcfa;
+}
+
+.field.full,
+.kv.full {
+  grid-column: 1 / -1;
+}
+
+.field span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+
+.field strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.blank-value {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.field-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 6px;
+  align-items: end;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.field-edit label {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.edit-input {
+  width: 100%;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 5px 7px;
+}
+
+textarea.edit-input {
+  min-height: 88px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.edit-saved {
+  align-self: center;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.exclusion-panel {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--amber-soft);
+}
+
+.exclusion-panel h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.exclusion-panel p {
+  margin: 4px 0 0;
+  color: var(--amber);
+  font-size: 12px;
+}
+
+.note-form {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+
+.note-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.tabs {
+  display: flex;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.tab {
+  border: 0;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  min-height: 44px;
+  padding: 10px 14px;
+  white-space: nowrap;
+}
+
+.tab.active {
+  color: var(--green);
+  box-shadow: inset 0 -3px 0 var(--green);
+  font-weight: 700;
+}
+
+.tab-panel {
+  min-height: 260px;
+}
+
+.empty {
+  padding: 18px;
+  color: var(--muted);
+}
+
+.checklist-panel {
+  border-bottom: 1px solid var(--line);
+  background: #fbfcfa;
+}
+
+.checklist-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.checklist-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.checklist-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0;
+}
+
+.deceased-check-list {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+
+.deceased-check-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.deceased-check-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  background: #f7f8f5;
+  border-bottom: 1px solid var(--line);
+}
+
+.deceased-check-head h4 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.deceased-check-head p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.deceased-check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.deceased-check-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  min-height: 66px;
+  padding: 10px 12px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.deceased-check-item:nth-child(2n) {
+  border-right: 0;
+}
+
+.deceased-check-item strong {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.deceased-check-item p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.checklist-foot {
+  padding: 10px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.check-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.check-row:nth-child(2n) {
+  border-right: 0;
+}
+
+.check-main {
+  min-width: 0;
+}
+
+.check-main strong {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.check-main p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.source-status {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: #ecefec;
+  color: #59645f;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.source-status.found {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.mark-group {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 38px);
+  gap: 6px;
+}
+
+.mark-button {
+  width: 38px;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.mark-button.maru.active {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+
+.mark-button.batsu.active {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.mini-button {
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fbfcfa;
+  color: var(--text);
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.mini-button.primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+
+.record-card {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.record-card:last-child {
+  border-bottom: 0;
+}
+
+.record-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.record-head h4 {
+  margin: 0 0 8px;
+}
+
+.record-head h4 {
+  margin: 0;
+}
+
+.attachment-panel {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfcfa;
+}
+
+.attachment-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.attachment-head h5 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.attachment-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.attachment-list {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.attachment-item strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.attachment-item p,
+.attachment-empty,
+.attachment-status,
+.attachment-warning {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.attachment-empty {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.attachment-upload {
+  display: grid;
+  grid-template-columns: minmax(150px, 190px) minmax(220px, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+}
+
+.attachment-upload label,
+.attachment-destination {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.attachment-destination {
+  align-self: stretch;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.attachment-destination strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+.attachment-name {
+  grid-column: 1 / span 2;
+}
+
+.attachment-warning,
+.attachment-status {
+  grid-column: 1 / -1;
+}
+
+.attachment-status.ok {
+  color: var(--green);
+}
+
+.attachment-status.error,
+.attachment-warning {
+  color: #9b3d2e;
+}
+
+.add-record-panel,
+.pending-panel {
+  border-bottom: 1px solid var(--line);
+  background: #fbfcfa;
+}
+
+.add-record-head,
+.pending-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.add-record-head h3,
+.pending-head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.add-record-head p {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.add-record-fixed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 14px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.add-record-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 14px 16px;
+  padding: 14px;
+  align-items: start;
+}
+
+.add-record-grid label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+
+.add-record-grid label.full {
+  grid-column: 1 / -1;
+}
+
+.add-record-grid .input {
+  width: 100%;
+}
+
+.address-assist {
+  display: grid;
+  gap: 6px;
+}
+
+.address-assist-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.address-candidate {
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  padding: 5px 8px;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.add-record-actions {
+  padding: 0 14px 14px;
+}
+
+.pending-card {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.field strong,
+.kv strong,
+.pending-card strong {
+  white-space: pre-wrap;
+}
+
+.pending-card:last-child {
+  border-bottom: 0;
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.kv {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px;
+  background: #fbfcfa;
+  min-height: 54px;
+}
+
+.kv span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.kv strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.field-definition-table {
+  min-width: 980px;
+}
+
+.field-definition-table td {
+  vertical-align: middle;
+}
+
+.field-definition-table input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+.order-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.field-description-input {
+  width: 260px;
+}
+
+.field-add-form {
+  display: grid;
+  grid-template-columns: minmax(180px, .8fr) minmax(150px, .5fr) minmax(240px, 1.2fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 14px;
+}
+
+.field-add-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1120px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: static;
+    min-width: 0;
+  }
+
+  .nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .source-box {
+    margin-top: 0;
+  }
+
+  .metric-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .grid.two,
+  .detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .master-field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .sidebar {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .brand-block {
+    padding-bottom: 8px;
+  }
+
+  .brand-block strong {
+    font-size: 16px;
+  }
+
+  .nav {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: thin;
+  }
+
+  .nav-button {
+    width: auto;
+    min-height: 36px;
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    white-space: nowrap;
+  }
+
+  .source-box {
+    display: none;
+  }
+
+  .main {
+    padding: 12px;
+  }
+
+  .topbar,
+  .section-head,
+  .panel-head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .metric-grid,
+  .field-grid,
+  .kv-grid,
+  .field-add-form,
+  .attachment-upload,
+  .add-record-grid,
+  .checklist-grid,
+  .condition-grid,
+  .deceased-check-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .check-row,
+  .check-row:nth-child(2n),
+  .deceased-check-item,
+  .deceased-check-item:nth-child(2n) {
+    border-right: 0;
+  }
+
+  .field-edit,
+  .record-head,
+  .attachment-head,
+  .attachment-item,
+  .exclusion-panel {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .attachment-name {
+    grid-column: auto;
+  }
+
+  .input.compact {
+    width: 100%;
+  }
+}
+
+/* 埋め込み時: topbar の見出し部分を隠す。 */
+html.embed-mode .topbar-heading { display: none; }

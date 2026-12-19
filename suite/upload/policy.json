@@ -1,0 +1,17 @@
+{
+  "destinations": {
+    "local": {
+      "name": "ローカル保存先（既定）",
+      "backend": "local",
+      "path": "data/saved",
+      "enabled": true
+    },
+    "cloud-example": {
+      "name": "例: クラウドストレージ（既定は無効）",
+      "backend": "rclone",
+      "remote": "",
+      "enabled": false
+    }
+  },
+  "org_names": []
+}

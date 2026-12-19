@@ -1,0 +1,112 @@
+/* 資料のアップロード（汎用版）— 画面スタイル（自己完結・外部 CSS 依存なし） */
+:root {
+  --bg: #f4f6f8;
+  --card: #ffffff;
+  --ink: #1f2933;
+  --muted: #6b7684;
+  --line: #d9e0e8;
+  --accent: #2563eb;
+  --accent-ink: #ffffff;
+  --error: #c5221f;
+  --busy: #b26a00;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", system-ui, sans-serif;
+  line-height: 1.6;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 8px;
+  background: var(--accent); color: var(--accent-ink); font-weight: 700;
+}
+.brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.brand-text small { color: var(--muted); font-size: 11px; }
+.sheet { max-width: 720px; margin: 0 auto; padding: 16px; }
+.lead { color: var(--muted); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin: 14px 0;
+}
+.card h2 { font-size: 16px; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.step-no {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink); font-size: 13px;
+}
+.card.locked { opacity: 0.55; }
+.field { display: block; margin: 8px 0; }
+.field-label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.tag {
+  display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 999px;
+  background: #eef2f7; color: var(--muted); margin-left: 4px;
+}
+.tag.auto { background: #e7f0ff; color: var(--accent); }
+.control {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 15px;
+  background: #fff;
+  color: inherit;
+}
+.control.big { width: auto; padding: 12px 18px; font-size: 15px; }
+.control.small { width: auto; padding: 6px 12px; font-size: 13px; }
+.control.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.control:disabled { opacity: 0.6; }
+.pick-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.picked { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.picked img { max-width: 120px; max-height: 120px; border-radius: 8px; border: 1px solid var(--line); }
+.picked-info { flex: 1; min-width: 0; }
+.picked-name { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.muted { color: var(--muted); font-size: 13px; }
+.hint { color: var(--muted); font-size: 13px; }
+.name-parts { display: grid; gap: 4px; }
+.preview {
+  margin: 12px 0; padding: 10px 12px;
+  background: #eef2f7; border-radius: 8px;
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+}
+.preview-label { font-size: 12px; color: var(--muted); }
+.preview strong { overflow-wrap: anywhere; }
+.rule { font-size: 12px; color: var(--muted); }
+.rule code { background: #eef2f7; padding: 0 4px; border-radius: 4px; }
+.reasons { margin: 10px 0; font-size: 13px; }
+.reason { display: flex; gap: 8px; margin: 2px 0; }
+.reason-key { min-width: 56px; color: var(--muted); }
+.excerpt { margin: 10px 0; font-size: 12px; }
+.excerpt pre {
+  background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px; overflow-wrap: anywhere; white-space: pre-wrap;
+}
+.actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.actions a.control { text-decoration: none; display: inline-block; text-align: center; }
+.result-name { font-weight: 700; overflow-wrap: anywhere; }
+.status { min-height: 24px; font-size: 14px; }
+.status.error { color: var(--error); }
+.status.busy { color: var(--busy); }
+.help { margin: 14px 0; font-size: 14px; }
+.help summary { cursor: pointer; font-weight: 600; }
+.help-note { color: var(--muted); font-size: 13px; }
+.footer {
+  max-width: 720px; margin: 0 auto; padding: 12px 16px 24px;
+  color: var(--muted); font-size: 12px;
+}
+#appVersion { margin-top: 6px; font-size: 11px; user-select: text; }
